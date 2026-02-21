@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -26,10 +27,21 @@ interface DbEntry {
   is_processed: boolean;
 }
 
+const CATEGORIES = [
+  { id: 'ALL', label: 'All', icon: 'apps-outline' },
+  { id: 'product', label: 'Products', icon: 'cart-outline' },
+  { id: 'event', label: 'Events', icon: 'calendar-outline' },
+  { id: 'food', label: 'Food', icon: 'restaurant-outline' },
+  { id: 'travel', label: 'Travel', icon: 'airplane-outline' },
+  { id: 'content_cluster', label: 'Content', icon: 'layers-outline' },
+  { id: 'general', label: 'General', icon: 'ellipsis-horizontal-outline' },
+];
+
 export default function AnalysisScreen() {
   const { session, user } = useAuth();
   const [entries, setEntries] = useState<DbEntry[]>([]);
   const [analysisResults, setAnalysisResults] = useState<AnalysisResult[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
@@ -173,6 +185,17 @@ export default function AnalysisScreen() {
     );
   }
 
+  // Filter results based on selected category
+  const filteredResults = analysisResults.filter(result => {
+    if (selectedCategory === 'ALL') return true;
+    return result.intent_type === selectedCategory;
+  });
+
+  const getCategoryCount = (categoryId: string) => {
+    if (categoryId === 'ALL') return analysisResults.length;
+    return analysisResults.filter(r => r.intent_type === categoryId).length;
+  };
+
   // Count entries that don't have analysis yet
   const unprocessedCount = entries.filter(e => !e.is_processed || !e.metadata?.analysis).length;
 
@@ -199,27 +222,57 @@ export default function AnalysisScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{entries.length}</Text>
-            <Text style={styles.statLabel}>Captured</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{analysisResults.length}</Text>
-            <Text style={styles.statLabel}>Analyzed</Text>
-          </View>
-          <View style={[styles.statCard, unprocessedCount > 0 && styles.statCardPending]}>
-            <Text style={[styles.statNumber, unprocessedCount > 0 && styles.statNumberPending]}>
-              {unprocessedCount}
-            </Text>
-            <Text style={styles.statLabel}>Pending</Text>
-          </View>
-        </View>
+        {/* Category Pills */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.categoriesScroll}
+          contentContainerStyle={styles.categoriesContent}
+        >
+          {CATEGORIES.map((cat) => {
+            const count = getCategoryCount(cat.id);
+            return (
+              <TouchableOpacity
+                key={cat.id}
+                style={[
+                  styles.categoryPill,
+                  selectedCategory === cat.id && styles.categoryPillActive
+                ]}
+                onPress={() => setSelectedCategory(cat.id)}
+              >
+                <Ionicons
+                  name={cat.icon as any}
+                  size={18}
+                  color={selectedCategory === cat.id ? '#fff' : '#5F6368'}
+                />
+                <Text style={[
+                  styles.categoryLabel,
+                  selectedCategory === cat.id && styles.categoryLabelActive
+                ]}>
+                  {cat.label}
+                </Text>
+                {count > 0 && (
+                  <View style={[
+                    styles.countBadge,
+                    selectedCategory === cat.id && styles.countBadgeActive
+                  ]}>
+                    <Text style={[
+                      styles.countText,
+                      selectedCategory === cat.id && styles.countTextActive
+                    ]}>
+                      {count}
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
       </View>
 
       {/* Dashboard Section with Scroll/Refresh */}
       <View style={{ flex: 1 }}>
-        {/* Analyze Button */}
+        {/* Analyze Button - Only show if pending and not already analyzing */}
         {unprocessedCount > 0 && !isAnalyzing && (
           <TouchableOpacity style={styles.analyzeButton} onPress={handleAnalyze}>
             <Ionicons name="sparkles" size={20} color="#fff" />
@@ -248,10 +301,10 @@ export default function AnalysisScreen() {
         )}
 
         {/* Dashboard */}
-        {analysisResults.length > 0 ? (
+        {filteredResults.length > 0 ? (
           <View style={{ flex: 1 }}>
             <AnalysisDashboard
-              data={analysisResults}
+              data={filteredResults}
               onRefresh={onRefresh}
               refreshing={refreshing}
             />
@@ -259,7 +312,9 @@ export default function AnalysisScreen() {
         ) : (
           <View style={styles.emptyContainer}>
             <Ionicons name="analytics-outline" size={64} color="#DADCE0" />
-            <Text style={styles.emptyTitle}>Insights Dashboard</Text>
+            <Text style={styles.emptyTitle}>
+              {selectedCategory === 'ALL' ? 'Insights Dashboard' : `No ${selectedCategory.toLowerCase()} yet`}
+            </Text>
             <Text style={styles.emptySubtitle}>
               {unprocessedCount > 0
                 ? `You have ${unprocessedCount} entries waiting for AI analysis.`
@@ -292,15 +347,15 @@ const styles = StyleSheet.create({
     color: '#5F6368',
   },
   headerContainer: {
-    paddingHorizontal: 20,
     paddingTop: 60,
-    paddingBottom: 16,
+    paddingBottom: 8,
   },
   profileRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 20,
+    paddingHorizontal: 20,
   },
   profileInfo: {
     flexDirection: 'row',
@@ -336,38 +391,54 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#FCE8E6',
   },
-  statsRow: {
+  categoriesScroll: {
+    marginBottom: 10,
+  },
+  categoriesContent: {
+    paddingHorizontal: 20,
+    gap: 10,
+    paddingBottom: 4,
+  },
+  categoryPill: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: 8,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: '#fff',
-    paddingVertical: 16,
-    borderRadius: 12,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#E8EAED',
+    gap: 8,
   },
-  statCardPending: {
-    backgroundColor: '#FFF8E1',
+  categoryPillActive: {
+    backgroundColor: '#4285F4',
+    borderColor: '#4285F4',
   },
-  statNumber: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#202124',
-  },
-  statNumberPending: {
-    color: '#F9AB00',
-  },
-  statLabel: {
-    fontSize: 12,
+  categoryLabel: {
+    fontSize: 14,
+    fontWeight: '600',
     color: '#5F6368',
-    marginTop: 4,
+  },
+  categoryLabelActive: {
+    color: '#fff',
+  },
+  countBadge: {
+    backgroundColor: '#F1F3F4',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 10,
+    marginLeft: 4,
+  },
+  countBadgeActive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  countText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#5F6368',
+  },
+  countTextActive: {
+    color: '#fff',
   },
   analyzeButton: {
     flexDirection: 'row',
@@ -377,7 +448,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     paddingVertical: 14,
     borderRadius: 14,
-    marginBottom: 16,
+    marginVertical: 10,
     gap: 8,
     shadowColor: '#4285F4',
     shadowOffset: { width: 0, height: 4 },
@@ -437,3 +508,4 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 });
+
