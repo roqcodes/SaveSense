@@ -112,17 +112,6 @@ const CompactCard: React.FC<CompactCardProps> = ({ data, sourceUrl, createdAt })
                 <Text style={styles.summary} numberOfLines={data.intent_type === 'product' ? 1 : 2}>
                     {data.summary}
                 </Text>
-
-                {/* Tags */}
-                {data.tags && data.tags.length > 0 && (
-                    <View style={styles.tagsRow}>
-                        {data.tags.slice(0, 3).map((tag, index) => (
-                            <View key={index} style={styles.tagPill}>
-                                <Text style={styles.tagText}>#{tag}</Text>
-                            </View>
-                        ))}
-                    </View>
-                )}
             </View>
         </TouchableOpacity>
     );

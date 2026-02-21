@@ -10,8 +10,12 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View
 } from 'react-native';
+
+import { Alert } from 'react-native';
+import { GestureHandlerRootView, Swipeable } from 'react-native-gesture-handler';
 
 interface DbEntry {
   id: string;
@@ -25,6 +29,7 @@ interface DbEntry {
 }
 
 interface AnalyzedEntry {
+  id: string;
   analysis: AnalysisResult;
   sourceUrl: string;
   createdAt: string;
@@ -61,15 +66,49 @@ export default function SavedScreen() {
     fetchEntries();
   }, [fetchEntries]);
 
+  const openSwipeableRef = React.useRef<any>(null);
+
   const onRefresh = () => {
     setRefreshing(true);
     fetchEntries();
+  };
+
+  const handleDeleteEntry = async (id: string) => {
+    try {
+      const { error } = await supabase
+        .from('shared_entries')
+        .delete()
+        .eq('id', id);
+
+      if (error) {
+        Alert.alert('Error', 'Failed to delete entry');
+        return;
+      }
+
+      setEntries(prev => prev.filter(e => e.id !== id));
+    } catch (err) {
+      console.error('Delete error:', err);
+      Alert.alert('Error', 'An unexpected error occurred');
+    }
+  };
+
+  const renderRightActions = (id: string) => {
+    return (
+      <TouchableOpacity
+        style={styles.deleteAction}
+        onPress={() => handleDeleteEntry(id)}
+      >
+        <Ionicons name="trash" size={24} color="#D93025" />
+        <Text style={styles.deleteActionText}>Delete</Text>
+      </TouchableOpacity>
+    );
   };
 
   const analyzedEntries: AnalyzedEntry[] = useMemo(() => {
     return entries
       .filter(e => e.metadata?.analysis)
       .map(e => ({
+        id: e.id,
         analysis: e.metadata.analysis as AnalysisResult,
         sourceUrl: e.value,
         createdAt: e.created_at,
@@ -110,13 +149,13 @@ export default function SavedScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <FlatList
-        data={entries}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => {
-          if (item.metadata?.analysis) {
-            return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <View style={styles.container}>
+        <FlatList
+          data={entries}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => {
+            const content = item.metadata?.analysis ? (
               <View style={styles.cardWrapper}>
                 <CompactCard
                   data={item.metadata.analysis}
@@ -124,35 +163,52 @@ export default function SavedScreen() {
                   createdAt={item.created_at}
                 />
               </View>
-            );
-          }
-
-          // Fallback for unanalyzed entries
-          return (
-            <View style={styles.cardWrapper}>
-              <View style={styles.pendingCard}>
-                <View style={styles.pendingThumb}>
-                  <Ionicons name="time-outline" size={24} color="#9AA0A6" />
-                </View>
-                <View style={styles.pendingContent}>
-                  <Text style={styles.pendingTitle} numberOfLines={1}>
-                    {item.metadata?.title || item.metadata?.ogTitle || item.value}
-                  </Text>
-                  <Text style={styles.pendingBadge}>Processing analysis...</Text>
+            ) : (
+              <View style={styles.cardWrapper}>
+                <View style={styles.pendingCard}>
+                  <View style={styles.pendingThumb}>
+                    <Ionicons name="time-outline" size={24} color="#9AA0A6" />
+                  </View>
+                  <View style={styles.pendingContent}>
+                    <Text style={styles.pendingTitle} numberOfLines={1}>
+                      {item.metadata?.title || item.metadata?.ogTitle || item.value}
+                    </Text>
+                    <Text style={styles.pendingBadge}>Processing analysis...</Text>
+                  </View>
                 </View>
               </View>
-            </View>
-          );
-        }}
-        ListHeaderComponent={renderHeader}
-        ListEmptyComponent={renderEmpty}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#4285F4']} />
-        }
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-      />
-    </View>
+            );
+
+            let swipeableRef: any = null;
+            return (
+              <Swipeable
+                ref={ref => {
+                  swipeableRef = ref;
+                }}
+                onSwipeableWillOpen={() => {
+                  if (openSwipeableRef.current && openSwipeableRef.current !== swipeableRef) {
+                    openSwipeableRef.current.close();
+                  }
+                  openSwipeableRef.current = swipeableRef;
+                }}
+                renderRightActions={() => renderRightActions(item.id)}
+                friction={1.5}
+                rightThreshold={30}
+              >
+                {content}
+              </Swipeable>
+            );
+          }}
+          ListHeaderComponent={renderHeader}
+          ListEmptyComponent={renderEmpty}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#4285F4']} />
+          }
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+        />
+      </View>
+    </GestureHandlerRootView>
   );
 }
 
@@ -280,6 +336,19 @@ const styles = StyleSheet.create({
     color: '#9AA0A6',
     textAlign: 'center',
     lineHeight: 22,
+  },
+  deleteAction: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 80,
+    height: '100%',
+    paddingRight: 20,
+  },
+  deleteActionText: {
+    color: '#D93025',
+    fontSize: 9,
+    fontWeight: '700',
+    marginTop: 2,
   },
 });
 

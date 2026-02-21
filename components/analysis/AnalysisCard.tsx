@@ -3,6 +3,7 @@ import FoodCard from '@/components/cards/FoodCard';
 import GeneralCard from '@/components/cards/GeneralCard';
 import ProductCard from '@/components/cards/ProductCard';
 import TravelCard from '@/components/cards/TravelCard';
+import WatchlistCard from '@/components/cards/WatchlistCard';
 import { AnalysisResult } from '@/types/analysis';
 import React from 'react';
 
@@ -21,6 +22,7 @@ const AnalysisCard: React.FC<AnalysisCardProps> = ({ analysis }) => {
         case 'food':
             return <FoodCard data={analysis} />;
         case 'watchlist':
+            return <WatchlistCard data={analysis} />;
         case 'general':
         default:
             return <GeneralCard data={analysis} />;

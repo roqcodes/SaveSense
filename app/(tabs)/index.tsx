@@ -18,7 +18,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  View
+  View,
 } from 'react-native';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -46,11 +46,11 @@ interface AnalyzedEntry {
 // ──── Constants ────
 
 const BENTO_CATEGORIES = [
-  { id: 'product', label: 'Products', icon: 'cart-outline', color: '#E8F0FE', accent: '#1A73E8' },
   { id: 'event', label: 'Events', icon: 'calendar-outline', color: '#E8F5E9', accent: '#0F9D58' },
   { id: 'food', label: 'Food', icon: 'restaurant-outline', color: '#FFF3E0', accent: '#EA8600' },
   { id: 'travel', label: 'Travel', icon: 'airplane-outline', color: '#E0F2F1', accent: '#009688' },
   { id: 'watchlist', label: 'Watchlist', icon: 'film-outline', color: '#EDE7F6', accent: '#7C4DFF' },
+  { id: 'product', label: 'Products', icon: 'cart-outline', color: '#E8F0FE', accent: '#1A73E8' },
   { id: 'general', label: 'General', icon: 'reader-outline', color: '#F1F3F4', accent: '#5F6368' },
 ];
 
@@ -173,7 +173,7 @@ export default function HomeScreen() {
     });
   }, [analyzedEntries, searchQuery]);
 
-  const recentItems = useMemo(() => analyzedEntries.slice(0, 8), [analyzedEntries]);
+  const recentItems = useMemo(() => analyzedEntries.slice(0, 4), [analyzedEntries]);
 
   const upcomingEvent = useMemo(() => {
     const now = new Date();
@@ -300,9 +300,9 @@ export default function HomeScreen() {
               Search Results ({filteredEntries.length})
             </Text>
             {filteredEntries.length > 0 ? (
-              filteredEntries.map((item, index) => (
+              filteredEntries.map((item, idx) => (
                 <CompactCard
-                  key={index}
+                  key={idx}
                   data={item.analysis}
                   sourceUrl={item.sourceUrl}
                   createdAt={item.createdAt}
@@ -490,6 +490,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    width: '100%',
   },
   profileInfo: {
     flexDirection: 'row',
@@ -531,7 +532,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     marginHorizontal: 20,
     marginTop: 16,
-    marginBottom: 16,
     paddingHorizontal: 14,
     paddingVertical: 11,
     borderRadius: 12,
@@ -552,6 +552,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     paddingHorizontal: 20,
     gap: 10,
+    marginTop: 20,
     marginBottom: 20,
   },
   bentoItem: {
@@ -642,8 +643,6 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
 
-
-
   // Upcoming Event
   eventCard: {
     marginHorizontal: 20,
@@ -720,6 +719,26 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
 
+  // Empty state
+  emptyContainer: {
+    alignItems: 'center',
+    paddingVertical: 40,
+    paddingHorizontal: 40,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1A1A2E',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    color: '#9AA0A6',
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+
   // No results
   noResultsContainer: {
     alignItems: 'center',
@@ -729,25 +748,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#9AA0A6',
     marginTop: 8,
-  },
-
-  // Empty state
-  emptyContainer: {
-    alignItems: 'center',
-    paddingVertical: 60,
-    paddingHorizontal: 40,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#374151',
-    marginTop: 12,
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    color: '#9AA0A6',
-    textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 20,
   },
 });

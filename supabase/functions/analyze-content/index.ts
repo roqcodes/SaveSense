@@ -255,9 +255,9 @@ Use the poster URL as the image_url in the media field.
                     movieContext = `
 [Google Share Link — Likely Entertainment Content]
 The user shared a Google Search link. The search query was: "${cleanTitle}"
-This is likely a movie, TV show, or entertainment content the user wants to watch later.
-If this appears to be about a movie, TV show, web series, sitcom, or video content → classify as "watchlist".
-Add tags: #watchlist and any relevant genre/title tags.
+This is likely a movie, TV show, or entertainment content.
+CLASSIFICATION: intent_type MUST be "watchlist". DO NOT use "general".
+Add tags: #watchlist and reflect the title "${cleanTitle}" in the title field.
 `;
                 }
             } else {
@@ -271,6 +271,24 @@ If it relates to a movie or TV show → classify as "watchlist".
         }
 
         // ── Standard URL scraping (skip for share.google since we handled it above) ──
+        const ENT_DOMAINS = [
+            'imdb.com', 'rottentomatoes.com', 'letterboxd.com', 'netflix.com',
+            'disneyplus.com', 'hulu.com', 'primevideo.com', 'hbomax.com',
+            'youtube.com', 'youtu.be', 'vimeo.com', 'crunchyroll.com', 'fmovies',
+            'myanimelist.net'
+        ];
+
+        const isEntertainmentLink = typeof content === 'string' &&
+            ENT_DOMAINS.some(domain => content.toLowerCase().includes(domain));
+
+        if (!isGoogleShare && isEntertainmentLink && content_type === 'weburl') {
+            console.log('[EntertainmentDetect] Possible movie/TV link detected:', content);
+            movieContext = `
+[Entertainment Domain Hint]
+This link is from a known entertainment or video streaming platform.
+CLASSIFICATION: Heavily favor "watchlist" if this is a movie, show, trailer, or video.
+`;
+        }
         if (content_type === 'weburl' && typeof content === 'string' && content.startsWith('http') && !isGoogleShare) {
             try {
                 console.log(`Fetching content for URL: ${content}`);
@@ -305,9 +323,36 @@ If it relates to a movie or TV show → classify as "watchlist".
             }
         }
 
+        const ENT_KEYWORDS = [
+            'movie', 'film', 'cinema', 'trailer', 'episode', 'series', 'season',
+            'tv show', 'netflix', 'documentary', 'animation', 'anime', 'sitcom',
+            'official video', 'teaser', 'cast', 'rating', 'review', 'watch now',
+            'streaming', 'theatre', 'premiere'
+        ];
+
+        const hasEntKeyword = typeof content === 'string' &&
+            ENT_KEYWORDS.some(kw =>
+                content.toLowerCase().includes(kw) ||
+                (metadata?.title && metadata.title.toLowerCase().includes(kw)) ||
+                (additionalContext && additionalContext.toLowerCase().includes(kw))
+            );
+
+        if (hasEntKeyword && !movieContext) {
+            movieContext = `
+[Entertainment Keyword Hint]
+Detected keywords related to movies, TV, or video content in the title or content.
+CLASSIFICATION: This is very likely a "watchlist" item.
+`;
+        }
+
         const prompt = `
-You are an AI assistant for the SaveSense app.
-Your goal is to analyze the following content and extract structured data.
+You are an AI assistant for the SaveSense app, specialized in smart content classification.
+Your primary goal is to analyze the following content and extract structured data.
+
+IMPORTANT CLASSIFICATION RULE:
+- "watchlist" is the priority category for ANY entertainment media. This includes movies, television shows, anime, documentaries, YouTube videos, trailers, web series, and sitcoms.
+- Even if it's a YouTube link, if it's a video → classify as "watchlist".
+- If it's a review of a movie or a product related to a film → classify as "watchlist".
 
 Input Content:
 Type: ${content_type}
@@ -320,13 +365,13 @@ ${additionalContext ? additionalContext : "No additional content could be scrape
 ${movieContext ? movieContext : ""}
 
 Step 1 — Define Intent Categories
-Classify the content into ONE of these top-level categories:
-- event (conferences, meetups, workshops, hackathons, concerts, sales, deadlines)
-- product (items for purchase, deals, reviews)
-- travel (destinations, trips, hotels, itineraries)
-- food (restaurants, recipes, food reviews, cafes)
-- watchlist (movies, TV series, sitcoms, web series, anime, documentaries, video content intended for later viewing)
-- general (anything that does not fit the above)
+Classify the content into EXACTLY ONE of these categories:
+- watchlist (MUST use for: movies, TV series, sitcoms, web series, anime, documentaries, YouTube videos, trailers, theater plays, any video/film content)
+- event (conferences, meetups, workshops, hackathons, concerts, sales, deadlines, webinars)
+- product (items for purchase, physical goods, consumer tech, deals)
+- travel (destinations, trips, hotels, flight itineraries, travel blogs)
+- food (restaurants, recipes, cafes, bars, menu items)
+- general (only if it absolutely does not fit any of the above)
 
 Step 2 — Define Structured Output Schema
 Output strictly in the following JSON format:
@@ -393,11 +438,11 @@ Rules:
                 "messages": [
                     {
                         "role": "system",
-                        "content": "You are a helpful assistant that outputs only valid JSON."
+                        "content": "You are a specialized content classifier. You MUST output ONLY valid JSON. Your highest priority is classifying any entertainment, video, movie, or series content as 'watchlist'."
                     },
                     {
                         "role": "user",
-                        "content": prompt
+                        "content": prompt + "\n\nFINAL REMINDER: If this is a movie, series, trailer, or video, intent_type MUST be 'watchlist'. DO NOT use 'general' or 'product'."
                     }
                 ]
             })
@@ -436,14 +481,57 @@ Rules:
             throw new Error("Failed to parse LLM response as JSON");
         }
 
+        // ── Post-Analysis Override ──
+        // Ensure movie/series content ALWAYS goes to watchlist
+        const WL_KEYWORDS = [
+            'movie', 'series', 'film', 'episode', 'season', 'trailer', 'drama',
+            'cinema', 'documentary', 'animation', 'anime', 'sitcom', 'vlog',
+            'ott', 'netflix', 'disney+', 'hulu', 'hbo', 'prime video', 'youtube video'
+        ];
+
+        const titleStr = String(analysisResult.title || "").toLowerCase();
+        const summaryStr = String(analysisResult.summary || "").toLowerCase();
+        const currentTags: string[] = Array.isArray(analysisResult.tags)
+            ? analysisResult.tags.map((t: any) => String(t).toLowerCase())
+            : [];
+
+        const isWatchlistKeyword = WL_KEYWORDS.some(kw =>
+            titleStr.includes(kw) ||
+            summaryStr.includes(kw) ||
+            currentTags.some((t: string) => t.includes(kw))
+        );
+
+        if (isWatchlistKeyword || analysisResult.intent_type === 'watchlist') {
+            console.log(`[Post-Analysis Override] Forcing intent_type -> watchlist`);
+            analysisResult.intent_type = 'watchlist';
+
+            // Ensure watchlist tag is present
+            if (!currentTags.some((t: string) => t.includes('watchlist'))) {
+                analysisResult.tags = [...(analysisResult.tags || []), 'watchlist'];
+            }
+        }
+
+        // Final safety check: Block any legacy categories like 'content_cluster'
+        const forbiddenIntents = ['content_cluster', 'cluster', 'article', 'news'];
+        if (forbiddenIntents.includes(analysisResult.intent_type)) {
+            console.log(`[Safety Check] Mapping forbidden intent '${analysisResult.intent_type}' to 'general'`);
+            analysisResult.intent_type = 'general';
+        }
+
         return new Response(JSON.stringify(analysisResult), {
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
             status: 200,
         });
 
-    } catch (error) {
+    } catch (error: any) {
         console.error("Edge Function Error:", error);
-        return new Response(JSON.stringify({ error: error.message, stack: error.stack }), {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        const errorStack = error instanceof Error ? error.stack : undefined;
+
+        return new Response(JSON.stringify({
+            error: errorMessage,
+            stack: errorStack
+        }), {
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
             status: 400,
         });
