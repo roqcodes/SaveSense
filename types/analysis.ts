@@ -27,12 +27,6 @@ export interface AnalysisResult {
         brand: string | null;
     };
     registration_url: string | null;
-    watchlist_details?: {
-        media_type: 'movie' | 'tv';
-        title: string;
-        poster_url: string | null;
-        watched: boolean;
-    };
     bullets: string[];
     tags: string[];
     confidence_score: number;

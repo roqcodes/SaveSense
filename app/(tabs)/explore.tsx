@@ -1,17 +1,16 @@
+import CompactCard from '@/components/cards/CompactCard';
+import { useAuth } from '@/contexts/auth-context';
 import { supabase } from '@/lib/supabase';
+import { AnalysisResult } from '@/types/analysis';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
-  Image,
-  Linking,
   RefreshControl,
   StyleSheet,
   Text,
-  TouchableOpacity,
-  View,
+  View
 } from 'react-native';
 
 interface DbEntry {
@@ -25,7 +24,14 @@ interface DbEntry {
   is_processed: boolean;
 }
 
+interface AnalyzedEntry {
+  analysis: AnalysisResult;
+  sourceUrl: string;
+  createdAt: string;
+}
+
 export default function SavedScreen() {
+  const { user } = useAuth();
   const [entries, setEntries] = useState<DbEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -39,7 +45,6 @@ export default function SavedScreen() {
 
       if (error) {
         console.error('Error fetching entries:', error);
-        Alert.alert('Error', 'Failed to load entries');
         return;
       }
 
@@ -61,111 +66,37 @@ export default function SavedScreen() {
     fetchEntries();
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
-  };
-
-  const getContentIcon = (contentType: string) => {
-    switch (contentType) {
-      case 'weburl': return 'link-outline';
-      case 'image': return 'image-outline';
-      case 'text': return 'document-text-outline';
-      default: return 'ellipse-outline';
-    }
-  };
-
-  const getContentColor = (contentType: string) => {
-    switch (contentType) {
-      case 'weburl': return '#4285F4';
-      case 'image': return '#0F9D58';
-      case 'text': return '#F4B400';
-      default: return '#5F6368';
-    }
-  };
-
-  const handleOpenUrl = (url: string) => {
-    Linking.openURL(url).catch(err => console.error('Failed to open URL:', err));
-  };
-
-  const renderEntry = ({ item }: { item: DbEntry }) => {
-    const metadata = item.metadata || {};
-    const title = metadata.title || metadata.ogTitle || item.value;
-    const description = metadata.description || metadata.ogDescription || '';
-    const imageUrl = metadata.imageUrl || metadata.ogImage || metadata.image || null;
-    const isUrl = item.content_type === 'weburl';
-
-    return (
-      <TouchableOpacity
-        style={styles.entryCard}
-        onPress={() => isUrl ? handleOpenUrl(item.value) : null}
-        activeOpacity={isUrl ? 0.7 : 1}
-      >
-        {imageUrl && (
-          <Image source={{ uri: imageUrl }} style={styles.entryImage} resizeMode="cover" />
-        )}
-        <View style={styles.entryContent}>
-          <View style={styles.entryHeader}>
-            <View style={[styles.typeBadge, { backgroundColor: getContentColor(item.content_type) + '20' }]}>
-              <Ionicons
-                name={getContentIcon(item.content_type) as any}
-                size={12}
-                color={getContentColor(item.content_type)}
-              />
-              <Text style={[styles.typeText, { color: getContentColor(item.content_type) }]}>
-                {item.content_type.toUpperCase()}
-              </Text>
-            </View>
-            {item.platform && (
-              <Text style={styles.platformText}>{item.platform}</Text>
-            )}
-            <Text style={styles.timeText}>{formatDate(item.created_at)}</Text>
-          </View>
-
-          <Text style={styles.entryTitle} numberOfLines={2}>
-            {title}
-          </Text>
-
-          {description ? (
-            <Text style={styles.entryDescription} numberOfLines={2}>
-              {description}
-            </Text>
-          ) : null}
-
-          {item.is_processed && (
-            <View style={styles.processedBadge}>
-              <Ionicons name="checkmark-circle" size={14} color="#0F9D58" />
-              <Text style={styles.processedText}>Analyzed</Text>
-            </View>
-          )}
-        </View>
-      </TouchableOpacity>
-    );
-  };
+  const analyzedEntries: AnalyzedEntry[] = useMemo(() => {
+    return entries
+      .filter(e => e.metadata?.analysis)
+      .map(e => ({
+        analysis: e.metadata.analysis as AnalysisResult,
+        sourceUrl: e.value,
+        createdAt: e.created_at,
+      }));
+  }, [entries]);
 
   const renderHeader = () => (
     <View style={styles.header}>
       <Text style={styles.headerTitle}>Saved Content</Text>
-      <Text style={styles.headerSubtitle}>{entries.length} items captured</Text>
+      <View style={styles.statsRow}>
+        <View style={styles.statBadge}>
+          <Text style={styles.statValue}>{analyzedEntries.length}</Text>
+          <Text style={styles.statLabel}>Items</Text>
+        </View>
+        <Text style={styles.headerSubtitle}>Everything you've captured and analyzed</Text>
+      </View>
     </View>
   );
 
   const renderEmpty = () => (
     <View style={styles.emptyContainer}>
-      <Ionicons name="bookmark-outline" size={64} color="#DADCE0" />
-      <Text style={styles.emptyTitle}>Nothing saved yet</Text>
+      <View style={styles.emptyIconCircle}>
+        <Ionicons name="bookmark-outline" size={32} color="#9AA0A6" />
+      </View>
+      <Text style={styles.emptyTitle}>Your library is empty</Text>
       <Text style={styles.emptySubtitle}>
-        Recent saves from other apps will appear here automatically.
+        Share content from other apps to see AI-powered analysis here.
       </Text>
     </View>
   );
@@ -183,7 +114,36 @@ export default function SavedScreen() {
       <FlatList
         data={entries}
         keyExtractor={(item) => item.id}
-        renderItem={renderEntry}
+        renderItem={({ item }) => {
+          if (item.metadata?.analysis) {
+            return (
+              <View style={styles.cardWrapper}>
+                <CompactCard
+                  data={item.metadata.analysis}
+                  sourceUrl={item.value}
+                  createdAt={item.created_at}
+                />
+              </View>
+            );
+          }
+
+          // Fallback for unanalyzed entries
+          return (
+            <View style={styles.cardWrapper}>
+              <View style={styles.pendingCard}>
+                <View style={styles.pendingThumb}>
+                  <Ionicons name="time-outline" size={24} color="#9AA0A6" />
+                </View>
+                <View style={styles.pendingContent}>
+                  <Text style={styles.pendingTitle} numberOfLines={1}>
+                    {item.metadata?.title || item.metadata?.ogTitle || item.value}
+                  </Text>
+                  <Text style={styles.pendingBadge}>Processing analysis...</Text>
+                </View>
+              </View>
+            </View>
+          );
+        }}
         ListHeaderComponent={renderHeader}
         ListEmptyComponent={renderEmpty}
         refreshControl={
@@ -199,117 +159,127 @@ export default function SavedScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F8FA',
+    backgroundColor: '#F8F9FB',
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#F8F9FB',
   },
   listContent: {
     paddingBottom: 40,
   },
   header: {
     paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 16,
+    paddingTop: 68,
+    paddingBottom: 24,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 32,
     fontWeight: '800',
-    color: '#202124',
+    color: '#1A1A2E',
+    letterSpacing: -0.5,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    gap: 12,
+  },
+  statBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    gap: 4,
+  },
+  statValue: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#1A73E8',
+  },
+  statLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
   },
   headerSubtitle: {
-    fontSize: 14,
-    color: '#5F6368',
-    marginTop: 4,
+    fontSize: 13,
+    color: '#6B7280',
+    fontWeight: '500',
+    flex: 1,
   },
-  entryCard: {
-    backgroundColor: '#fff',
-    marginHorizontal: 20,
-    marginTop: 12,
-    borderRadius: 16,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  entryImage: {
-    width: '100%',
-    height: 160,
-    backgroundColor: '#f0f0f0',
-  },
-  entryContent: {
-    padding: 16,
-  },
-  entryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-    gap: 8,
-  },
-  typeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  typeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    marginLeft: 4,
-  },
-  platformText: {
-    fontSize: 11,
-    color: '#9AA0A6',
-    fontWeight: '600',
-  },
-  timeText: {
-    fontSize: 11,
-    color: '#9AA0A6',
-    marginLeft: 'auto',
-  },
-  entryTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#202124',
+  cardWrapper: {
+    paddingHorizontal: 20,
     marginBottom: 4,
   },
-  entryDescription: {
-    fontSize: 13,
-    color: '#5F6368',
-    lineHeight: 18,
-  },
-  processedBadge: {
+  pendingCard: {
     flexDirection: 'row',
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    padding: 12,
     alignItems: 'center',
-    marginTop: 10,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderStyle: 'dashed',
   },
-  processedText: {
-    fontSize: 12,
-    color: '#0F9D58',
-    fontWeight: '600',
-    marginLeft: 4,
+  pendingThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  pendingContent: {
+    flex: 1,
+    marginLeft: 12,
+    justifyContent: 'center',
+  },
+  pendingTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1A1A2E',
+    marginBottom: 4,
+  },
+  pendingBadge: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#9AA0A6',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   emptyContainer: {
     alignItems: 'center',
-    paddingVertical: 100,
-    paddingHorizontal: 40,
+    paddingVertical: 120,
+    paddingHorizontal: 50,
+  },
+  emptyIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#F1F3F4',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 20,
   },
   emptyTitle: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#3C4043',
-    marginTop: 16,
+    color: '#1A1A2E',
+    marginBottom: 8,
   },
   emptySubtitle: {
     fontSize: 14,
     color: '#9AA0A6',
     textAlign: 'center',
-    marginTop: 8,
-    lineHeight: 20,
+    lineHeight: 22,
   },
-}) as any;
+});
+

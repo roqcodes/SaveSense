@@ -3,13 +3,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-    Animated,
+    Dimensions,
+    FlatList,
     Image,
+    NativeScrollEvent,
+    NativeSyntheticEvent,
     StyleSheet,
     Text,
     TouchableOpacity,
     View,
 } from 'react-native';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const CAROUSEL_PADDING = 20;
+const ITEM_GAP = 20;
+const ITEM_WIDTH = SCREEN_WIDTH - (CAROUSEL_PADDING * 2);
 
 interface SlideshowItem {
     analysis: AnalysisResult;
@@ -53,29 +61,17 @@ const SlideshowCarousel: React.FC<SlideshowCarouselProps> = ({
 }) => {
     const router = useRouter();
     const [currentIndex, setCurrentIndex] = useState(0);
-    const fadeAnim = useRef(new Animated.Value(1)).current;
+    const flatListRef = useRef<FlatList>(null);
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const isPaused = useRef(false);
 
-    const goToSlide = useCallback(
-        (nextIndex: number) => {
-            // Fade out
-            Animated.timing(fadeAnim, {
-                toValue: 0,
-                duration: 200,
-                useNativeDriver: true,
-            }).start(() => {
-                setCurrentIndex(nextIndex);
-                // Fade in
-                Animated.timing(fadeAnim, {
-                    toValue: 1,
-                    duration: 300,
-                    useNativeDriver: true,
-                }).start();
-            });
-        },
-        [fadeAnim]
-    );
+    const goToSlide = useCallback((index: number) => {
+        flatListRef.current?.scrollToIndex({
+            index,
+            animated: true,
+        });
+        setCurrentIndex(index);
+    }, []);
 
     // Auto-play timer
     useEffect(() => {
@@ -93,63 +89,60 @@ const SlideshowCarousel: React.FC<SlideshowCarouselProps> = ({
         };
     }, [currentIndex, items.length, autoPlayInterval, goToSlide]);
 
-    const handlePressIn = () => {
+    const onMomentumScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+        const x = event.nativeEvent.contentOffset.x;
+        const index = Math.round(x / (ITEM_WIDTH + ITEM_GAP));
+        if (index !== currentIndex) {
+            setCurrentIndex(index);
+        }
+    };
+
+    const handleScrollBeginDrag = () => {
         isPaused.current = true;
     };
 
-    const handlePressOut = () => {
+    const handleScrollEndDrag = () => {
         isPaused.current = false;
     };
 
-    const handleTap = () => {
-        const item = items[currentIndex];
-        if (!item) return;
-        router.push({
-            pathname: '/detail',
-            params: {
-                analysis: JSON.stringify(item.analysis),
-                sourceUrl: item.sourceUrl,
-            },
-        });
-    };
+    const renderItem = ({ item }: { item: SlideshowItem }) => {
+        const { analysis } = item;
+        const anyData = analysis as any;
+        const imageUrl =
+            analysis.media?.image_url ||
+            analysis.media?.thumbnail_url ||
+            anyData.metadata?.image ||
+            anyData.metadata?.mediaUrl;
 
-    if (items.length === 0) return null;
+        const intentColor = INTENT_COLORS[analysis.intent_type] || '#5F6368';
+        const intentIcon = INTENT_ICONS[analysis.intent_type] || 'document-text';
 
-    const current = items[currentIndex];
-    const { analysis } = current;
-    const anyData = analysis as any;
+        const getPlatformIcon = (url: string) => {
+            const lower = url.toLowerCase();
+            if (lower.includes('instagram')) return PLATFORM_ICONS.instagram;
+            if (lower.includes('twitter') || lower.includes('x.com')) return PLATFORM_ICONS.twitter;
+            if (lower.includes('reddit')) return PLATFORM_ICONS.reddit;
+            if (lower.includes('youtube') || lower.includes('youtu.be')) return PLATFORM_ICONS.youtube;
+            return null;
+        };
 
-    const imageUrl =
-        analysis.media?.image_url ||
-        analysis.media?.thumbnail_url ||
-        anyData.metadata?.image ||
-        anyData.metadata?.mediaUrl;
+        const platformIcon = getPlatformIcon(item.sourceUrl || '');
 
-    const intentColor = INTENT_COLORS[analysis.intent_type] || '#5F6368';
-    const intentIcon = INTENT_ICONS[analysis.intent_type] || 'document-text';
-
-    // Detect platform from sourceUrl
-    const getPlatformIcon = (url: string) => {
-        const lower = url.toLowerCase();
-        if (lower.includes('instagram')) return PLATFORM_ICONS.instagram;
-        if (lower.includes('twitter') || lower.includes('x.com')) return PLATFORM_ICONS.twitter;
-        if (lower.includes('reddit')) return PLATFORM_ICONS.reddit;
-        if (lower.includes('youtube') || lower.includes('youtu.be')) return PLATFORM_ICONS.youtube;
-        return null;
-    };
-
-    const platformIcon = getPlatformIcon(current.sourceUrl || '');
-
-    return (
-        <View style={styles.wrapper}>
+        return (
             <TouchableOpacity
                 style={styles.card}
                 activeOpacity={0.9}
-                onPressIn={handlePressIn}
-                onPressOut={handlePressOut}
-                onPress={handleTap}
+                onPress={() => {
+                    router.push({
+                        pathname: '/detail',
+                        params: {
+                            analysis: JSON.stringify(item.analysis),
+                            sourceUrl: item.sourceUrl,
+                        },
+                    });
+                }}
             >
-                <Animated.View style={[styles.slideContent, { opacity: fadeAnim }]}>
+                <View style={styles.slideContent}>
                     {/* Image area */}
                     <View style={styles.imageSection}>
                         {imageUrl ? (
@@ -167,8 +160,6 @@ const SlideshowCarousel: React.FC<SlideshowCarouselProps> = ({
                                 />
                             </View>
                         )}
-                        {/* Gradient overlay at bottom of image */}
-                        <View style={styles.imageOverlay} />
                     </View>
 
                     {/* Content area */}
@@ -205,24 +196,43 @@ const SlideshowCarousel: React.FC<SlideshowCarouselProps> = ({
                             {analysis.product_details?.product_name || analysis.title}
                         </Text>
 
-                        {/* Summary */}
                         <Text style={styles.summary} numberOfLines={2}>
                             {analysis.summary}
                         </Text>
-
-                        {/* Tags */}
-                        {analysis.tags && analysis.tags.length > 0 && (
-                            <View style={styles.tagsRow}>
-                                {analysis.tags.slice(0, 3).map((tag, i) => (
-                                    <Text key={i} style={styles.tagText}>
-                                        #{tag}
-                                    </Text>
-                                ))}
-                            </View>
-                        )}
                     </View>
-                </Animated.View>
+                </View>
             </TouchableOpacity>
+        );
+    };
+
+    if (items.length === 0) return null;
+
+    return (
+        <View style={styles.mainContainer}>
+            <FlatList
+                ref={flatListRef}
+                data={items}
+                renderItem={renderItem}
+                horizontal
+                pagingEnabled={false}
+                snapToInterval={ITEM_WIDTH + ITEM_GAP}
+                snapToAlignment="start"
+                decelerationRate="fast"
+                disableIntervalMomentum
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={onMomentumScrollEnd}
+                onScrollBeginDrag={handleScrollBeginDrag}
+                onScrollEndDrag={handleScrollEndDrag}
+                keyExtractor={(_, index) => index.toString()}
+                ItemSeparatorComponent={() => <View style={{ width: ITEM_GAP }} />}
+                getItemLayout={(_, index) => ({
+                    length: ITEM_WIDTH + ITEM_GAP,
+                    offset: (ITEM_WIDTH + ITEM_GAP) * index,
+                    index,
+                })}
+                style={styles.flatList}
+                contentContainerStyle={styles.flatListContent}
+            />
 
             {/* Pagination dots */}
             {items.length > 1 && (
@@ -230,9 +240,7 @@ const SlideshowCarousel: React.FC<SlideshowCarouselProps> = ({
                     {items.map((_, index) => (
                         <TouchableOpacity
                             key={index}
-                            onPress={() => {
-                                if (index !== currentIndex) goToSlide(index);
-                            }}
+                            onPress={() => goToSlide(index)}
                         >
                             <View
                                 style={[
@@ -249,18 +257,27 @@ const SlideshowCarousel: React.FC<SlideshowCarouselProps> = ({
 };
 
 const styles = StyleSheet.create({
-    wrapper: {
-        paddingHorizontal: 20,
+    mainContainer: {
+        width: '100%',
+        paddingBottom: 8, // Ensure shadow isn't clipped
+    },
+    flatList: {
+        width: '100%',
+    },
+    flatListContent: {
+        paddingHorizontal: CAROUSEL_PADDING,
+        paddingBottom: 12, // Space for shadow
     },
     card: {
+        width: ITEM_WIDTH,
         backgroundColor: '#fff',
         borderRadius: 16,
         overflow: 'hidden',
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.06,
-        shadowRadius: 12,
-        elevation: 2,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.1,
+        shadowRadius: 10,
+        elevation: 5,
     },
     slideContent: {
         flexDirection: 'row',
@@ -278,14 +295,6 @@ const styles = StyleSheet.create({
     placeholderImage: {
         justifyContent: 'center',
         alignItems: 'center',
-    },
-    imageOverlay: {
-        position: 'absolute',
-        right: 0,
-        top: 0,
-        bottom: 0,
-        width: 20,
-        backgroundColor: 'transparent',
     },
     contentArea: {
         flex: 1,
@@ -323,20 +332,11 @@ const styles = StyleSheet.create({
         lineHeight: 17,
         marginBottom: 8,
     },
-    tagsRow: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    tagText: {
-        fontSize: 11,
-        color: '#9AA0A6',
-        fontWeight: '600',
-    },
     dotsContainer: {
         flexDirection: 'row',
         justifyContent: 'center',
         alignItems: 'center',
-        marginTop: 10,
+        marginTop: 0,
         gap: 6,
     },
     dot: {
@@ -353,3 +353,4 @@ const styles = StyleSheet.create({
 });
 
 export default SlideshowCarousel;
+

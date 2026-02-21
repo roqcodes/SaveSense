@@ -1,10 +1,8 @@
-import { supabase } from '@/lib/supabase';
 import { AnalysisResult } from '@/types/analysis';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
     Image,
     Linking,
     Platform,
@@ -35,8 +33,7 @@ const INTENT_LABELS: Record<string, string> = {
 
 export default function DetailScreen() {
     const router = useRouter();
-    const { id, analysis: analysisParam, sourceUrl } = useLocalSearchParams<{
-        id: string;
+    const { analysis: analysisParam, sourceUrl } = useLocalSearchParams<{
         analysis: string;
         sourceUrl: string;
     }>();
@@ -57,49 +54,6 @@ export default function DetailScreen() {
 
     const intentColor = INTENT_COLORS[data.intent_type] || '#5F6368';
     const intentLabel = INTENT_LABELS[data.intent_type] || 'General';
-
-    // ── Watched Status ──
-    const [watched, setWatched] = useState(data.watchlist_details?.watched || false);
-    const [isUpdating, setIsUpdating] = useState(false);
-
-    const toggleWatched = async () => {
-        if (!id) return;
-        setIsUpdating(true);
-        const nextState = !watched;
-        try {
-            // Get current entry to update its metadata
-            const { data: entry, error: fetchError } = await supabase
-                .from('shared_entries')
-                .select('metadata')
-                .eq('id', id)
-                .single();
-
-            if (fetchError || !entry) throw fetchError || new Error('Entry not found');
-
-            const updatedMetadata = {
-                ...entry.metadata,
-                analysis: {
-                    ...entry.metadata.analysis,
-                    watchlist_details: {
-                        ...(entry.metadata.analysis.watchlist_details || {}),
-                        watched: nextState,
-                    }
-                }
-            };
-
-            const { error: updateError } = await supabase
-                .from('shared_entries')
-                .update({ metadata: updatedMetadata })
-                .eq('id', id);
-
-            if (updateError) throw updateError;
-            setWatched(nextState);
-        } catch (err) {
-            console.error('Failed to toggle watched status:', err);
-        } finally {
-            setIsUpdating(false);
-        }
-    };
 
     // ── Deadline countdown ──
     const [countdown, setCountdown] = useState('');
@@ -222,25 +176,6 @@ export default function DetailScreen() {
                 {/* Title & Summary */}
                 <Text style={styles.title}>{data.title}</Text>
                 {data.summary && <Text style={styles.summary}>{data.summary}</Text>}
-
-                {/* Watched Toggle (Watchlist only) */}
-                {data.intent_type === 'watchlist' && (
-                    <TouchableOpacity
-                        style={[styles.watchedToggle, watched && styles.watchedToggleActive]}
-                        onPress={toggleWatched}
-                        disabled={isUpdating}
-                    >
-                        <Ionicons
-                            name={watched ? 'checkmark-circle' : 'ellipse-outline'}
-                            size={20}
-                            color={watched ? '#fff' : '#7C4DFF'}
-                        />
-                        <Text style={[styles.watchedToggleText, watched && styles.watchedToggleTextActive]}>
-                            {watched ? 'Watched' : 'Mark as Watched'}
-                        </Text>
-                        {isUpdating && <ActivityIndicator size="small" color={watched ? '#fff' : '#7C4DFF'} style={{ marginLeft: 8 }} />}
-                    </TouchableOpacity>
-                )}
 
                 {/* ═══ DEADLINE EMPHASIS ═══ */}
                 {hasDeadline && (
@@ -679,29 +614,5 @@ const styles = StyleSheet.create({
         color: '#fff',
         fontSize: 15,
         fontWeight: '700',
-    },
-    watchedToggle: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#fff',
-        borderWidth: 1.5,
-        borderColor: '#7C4DFF',
-        paddingVertical: 12,
-        borderRadius: 14,
-        marginBottom: 20,
-        gap: 8,
-    },
-    watchedToggleActive: {
-        backgroundColor: '#7C4DFF',
-        borderColor: '#7C4DFF',
-    },
-    watchedToggleText: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#7C4DFF',
-    },
-    watchedToggleTextActive: {
-        color: '#fff',
     },
 });

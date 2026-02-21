@@ -38,7 +38,6 @@ interface DbEntry {
 }
 
 interface AnalyzedEntry {
-  id: string;
   analysis: AnalysisResult;
   sourceUrl: string;
   createdAt: string;
@@ -156,7 +155,6 @@ export default function HomeScreen() {
     return entries
       .filter(e => e.metadata?.analysis)
       .map(e => ({
-        id: e.id,
         analysis: e.metadata.analysis as AnalysisResult,
         sourceUrl: e.value,
         createdAt: e.created_at,
@@ -304,8 +302,7 @@ export default function HomeScreen() {
             {filteredEntries.length > 0 ? (
               filteredEntries.map((item, index) => (
                 <CompactCard
-                  key={item.id}
-                  id={item.id}
+                  key={index}
                   data={item.analysis}
                   sourceUrl={item.sourceUrl}
                   createdAt={item.createdAt}
@@ -398,61 +395,47 @@ export default function HomeScreen() {
                   }
                 >
                   <View style={styles.eventCardTop}>
-                    <View>
-                      <Text style={styles.eventTitle} numberOfLines={2}>
-                        {upcomingEvent.analysis.title}
-                      </Text>
+                    <Text style={styles.eventTitle} numberOfLines={1}>
+                      {upcomingEvent.analysis.title}
+                    </Text>
+                    <View style={styles.eventInfoCol}>
                       {upcomingEvent.analysis.time_sensitive?.start_date && (
                         <Text style={styles.eventDate}>
                           <Ionicons name="calendar-outline" size={12} color="#6B7280" />{' '}
                           {formatShortDate(upcomingEvent.analysis.time_sensitive.start_date)}
                         </Text>
                       )}
-                    </View>
-                    {(upcomingEvent.analysis.time_sensitive?.start_date ||
-                      upcomingEvent.analysis.time_sensitive?.deadline) && (
-                        <View style={styles.countdownBadge}>
-                          <Ionicons name="time-outline" size={12} color="#D93025" />
-                          <Text style={styles.countdownText}>
-                            {getCountdown(
-                              upcomingEvent.analysis.time_sensitive.start_date ||
-                              upcomingEvent.analysis.time_sensitive.deadline!
-                            )}
+                      {upcomingEvent.analysis.location?.venue_name && (
+                        <View style={styles.eventLocationRow}>
+                          <Ionicons name="location-outline" size={12} color="#6B7280" />
+                          <Text style={styles.eventLocationText} numberOfLines={1}>
+                            {upcomingEvent.analysis.location.venue_name}
                           </Text>
                         </View>
                       )}
+                    </View>
                   </View>
+
                   <View style={styles.eventCardBottom}>
-                    {upcomingEvent.analysis.location?.venue_name && (
-                      <View style={styles.eventLocationRow}>
-                        <Ionicons name="location-outline" size={13} color="#6B7280" />
-                        <Text style={styles.eventLocationText} numberOfLines={1}>
-                          {upcomingEvent.analysis.location.venue_name}
+                    {(upcomingEvent.analysis.time_sensitive?.start_date ||
+                      upcomingEvent.analysis.time_sensitive?.deadline) ? (
+                      <View style={styles.countdownBadge}>
+                        <Ionicons name="time-outline" size={12} color="#D93025" />
+                        <Text style={styles.countdownText}>
+                          {getCountdown(
+                            upcomingEvent.analysis.time_sensitive.start_date ||
+                            upcomingEvent.analysis.time_sensitive.deadline!
+                          )}
                         </Text>
                       </View>
-                    )}
+                    ) : null}
+
                     <View style={styles.eventRsvpBtn}>
                       <Text style={styles.eventRsvpText}>View Details</Text>
                       <Ionicons name="chevron-forward" size={14} color="#fff" />
                     </View>
                   </View>
                 </TouchableOpacity>
-              </View>
-            )}
-
-            {/* ─── All Content ─── */}
-            {analyzedEntries.length > 0 && (
-              <View style={styles.sectionContainer}>
-                <Text style={styles.sectionTitle}>All Saved ({analyzedEntries.length})</Text>
-                {analyzedEntries.map((item, index) => (
-                  <CompactCard
-                    key={item.id}
-                    id={item.id}
-                    data={item.analysis}
-                    sourceUrl={item.sourceUrl}
-                    createdAt={item.createdAt}
-                  />
-                ))}
               </View>
             )}
 
@@ -667,31 +650,30 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 14,
     padding: 16,
-    borderLeftWidth: 4,
-    borderLeftColor: '#4285F4',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 5,
   },
   eventCardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   eventTitle: {
     fontSize: 16,
     fontWeight: '700',
     color: '#1A1A2E',
-    maxWidth: 200,
     lineHeight: 22,
+    marginBottom: 4,
+  },
+  eventInfoCol: {
+    gap: 4,
   },
   eventDate: {
     fontSize: 12,
     color: '#6B7280',
-    marginTop: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   countdownBadge: {
     flexDirection: 'row',
@@ -711,12 +693,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginTop: 4,
   },
   eventLocationRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    flex: 1,
   },
   eventLocationText: {
     fontSize: 12,

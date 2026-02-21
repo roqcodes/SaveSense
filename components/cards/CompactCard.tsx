@@ -5,7 +5,6 @@ import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 interface CompactCardProps {
-    id: string;
     data: AnalysisResult;
     sourceUrl?: string;
     createdAt?: string;
@@ -29,7 +28,7 @@ const INTENT_ICONS: Record<string, string> = {
     general: 'document-text',
 };
 
-const CompactCard: React.FC<CompactCardProps> = ({ id, data, sourceUrl, createdAt }) => {
+const CompactCard: React.FC<CompactCardProps> = ({ data, sourceUrl, createdAt }) => {
     const router = useRouter();
     const anyData = data as any;
 
@@ -58,7 +57,6 @@ const CompactCard: React.FC<CompactCardProps> = ({ id, data, sourceUrl, createdA
         router.push({
             pathname: '/detail',
             params: {
-                id,
                 analysis: JSON.stringify(data),
                 sourceUrl: sourceUrl || '',
             },
@@ -91,21 +89,27 @@ const CompactCard: React.FC<CompactCardProps> = ({ id, data, sourceUrl, createdA
                     )}
                 </View>
 
-                {/* Watched Badge */}
-                {data.watchlist_details?.watched && (
-                    <View style={styles.watchedBadge}>
-                        <Ionicons name="checkmark-circle" size={12} color="#0F9D58" />
-                        <Text style={styles.watchedText}>WATCHED</Text>
-                    </View>
-                )}
-
                 {/* Title */}
                 <Text style={styles.title} numberOfLines={1}>
                     {data.product_details?.product_name || data.title}
                 </Text>
 
+                {/* Product Meta (Brand & Price) */}
+                {data.intent_type === 'product' && (data.product_details?.brand || data.product_details?.price) && (
+                    <View style={styles.productMetaRow}>
+                        {data.product_details.brand && (
+                            <View style={styles.brandBadge}>
+                                <Text style={styles.brandText}>{data.product_details.brand}</Text>
+                            </View>
+                        )}
+                        {data.product_details.price && (
+                            <Text style={styles.priceText}>{data.product_details.price}</Text>
+                        )}
+                    </View>
+                )}
+
                 {/* Summary */}
-                <Text style={styles.summary} numberOfLines={2}>
+                <Text style={styles.summary} numberOfLines={data.intent_type === 'product' ? 1 : 2}>
                     {data.summary}
                 </Text>
 
@@ -192,6 +196,29 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         gap: 4,
     },
+    productMetaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginVertical: 4,
+    },
+    brandBadge: {
+        backgroundColor: '#F1F3F4',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    brandText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#5F6368',
+        textTransform: 'uppercase',
+    },
+    priceText: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: '#1A73E8',
+    },
     tagPill: {
         backgroundColor: '#F0F1F3',
         paddingHorizontal: 6,
@@ -202,22 +229,6 @@ const styles = StyleSheet.create({
         fontSize: 10,
         color: '#5F6368',
         fontWeight: '600',
-    },
-    watchedBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#E8F5E9',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-        alignSelf: 'flex-start',
-        marginBottom: 4,
-        gap: 2,
-    },
-    watchedText: {
-        fontSize: 9,
-        fontWeight: '800',
-        color: '#0F9D58',
     },
 });
 
