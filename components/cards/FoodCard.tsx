@@ -9,6 +9,12 @@ interface FoodCardProps {
 
 const FoodCard: React.FC<FoodCardProps> = ({ data }) => {
     const { title, bullets, product_details, media } = data;
+    const anyData = data as any;
+
+    const imageUrl = media?.image_url ||
+        media?.thumbnail_url ||
+        anyData.metadata?.image ||
+        anyData.metadata?.mediaUrl;
 
     const saveRecipe = () => {
         console.log('Save recipe clicked');
@@ -16,8 +22,12 @@ const FoodCard: React.FC<FoodCardProps> = ({ data }) => {
 
     return (
         <View style={styles.card}>
-            {media.image_url && (
-                <Image source={{ uri: media.image_url }} style={styles.image} resizeMode="cover" />
+            {imageUrl ? (
+                <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+            ) : (
+                <View style={[styles.image, { justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8f9fa' }]}>
+                    <Ionicons name="restaurant-outline" size={48} color="#ccc" />
+                </View>
             )}
             <View style={styles.content}>
                 <View style={styles.header}>
@@ -27,9 +37,9 @@ const FoodCard: React.FC<FoodCardProps> = ({ data }) => {
                     </View>
                 </View>
 
-                <Text style={styles.title}>{product_details.product_name || title}</Text>
+                <Text style={styles.title}>{product_details?.product_name || title}</Text>
 
-                {product_details.category && (
+                {product_details?.category && (
                     <Text style={styles.cuisine}>{product_details.category}</Text>
                 )}
 

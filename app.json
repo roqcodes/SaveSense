@@ -20,7 +20,8 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.SaveSense"
+      "package": "com.anonymous.SaveSense",
+      "usesCleartextTraffic": true
     },
     "web": {
       "output": "static",

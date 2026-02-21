@@ -8,7 +8,15 @@ interface ProductCardProps {
 }
 
 const ProductCard: React.FC<ProductCardProps> = ({ data }) => {
+    // Add robustness by using fallbacks and optional chaining
     const { title, product_details, media } = data;
+    const anyData = data as any;
+
+    // Fallback chain for images: AI result -> AI thumbnail -> Scraped image -> Scraped mediaUrl
+    const imageUrl = media?.image_url ||
+        media?.thumbnail_url ||
+        anyData.metadata?.image ||
+        anyData.metadata?.mediaUrl;
 
     const openLink = () => {
         console.log('Open link clicked');
@@ -17,50 +25,59 @@ const ProductCard: React.FC<ProductCardProps> = ({ data }) => {
     return (
         <View style={styles.card}>
             <View style={styles.imageContainer}>
-                {media.image_url ? (
-                    <Image source={{ uri: media.image_url }} style={styles.image} resizeMode="cover" />
+                {imageUrl ? (
+                    <Image
+                        source={{ uri: imageUrl }}
+                        style={styles.image}
+                        resizeMode="cover"
+                    />
                 ) : (
                     <View style={styles.placeholderImage}>
-                        <Ionicons name="cube-outline" size={40} color="#ccc" />
+                        <Ionicons name="cube-outline" size={32} color="#ccc" />
                     </View>
                 )}
                 <View style={styles.badge}>
-                    <Ionicons name="cart" size={12} color="#fff" />
-                    <Text style={styles.badgeText}>PRODUCT</Text>
+                    <Ionicons name="cart" size={10} color="#fff" />
                 </View>
             </View>
 
             <View style={styles.content}>
-                <View style={styles.metaRow}>
-                    {product_details.category && (
-                        <Text style={styles.category}>{product_details.category.toUpperCase()}</Text>
-                    )}
-                    {product_details.brand && (
-                        <Text style={styles.brand}>• {product_details.brand}</Text>
-                    )}
-                </View>
-
-                <Text style={styles.title} numberOfLines={2}>{product_details.product_name || title}</Text>
-
-                <View style={styles.priceRow}>
-                    {product_details.price && (
-                        <Text style={styles.price}>{product_details.price}</Text>
-                    )}
-                </View>
-
-                {product_details.category && (
-                    <View style={styles.inferenceBox}>
-                        <Ionicons name="sparkles" size={14} color="#9334E6" />
-                        <Text style={styles.inferenceText}>
-                            You are researching {product_details.category}s.
-                        </Text>
+                <View>
+                    <View style={styles.metaRow}>
+                        {product_details?.category && (
+                            <Text style={styles.category}>{product_details.category.toUpperCase()}</Text>
+                        )}
+                        {product_details?.brand && (
+                            <Text style={styles.brand}>• {product_details.brand}</Text>
+                        )}
                     </View>
-                )}
 
-                <TouchableOpacity style={styles.buttonFilled} onPress={openLink}>
-                    <Text style={styles.buttonFilledText}>View Item</Text>
-                    <Ionicons name="arrow-forward" size={16} color="#fff" />
-                </TouchableOpacity>
+                    <Text style={styles.title} numberOfLines={2}>
+                        {product_details?.product_name || title}
+                    </Text>
+
+                    {product_details?.category && (
+                        <View style={styles.inferenceBox}>
+                            <Ionicons name="sparkles" size={12} color="#9334E6" />
+                            <Text style={styles.inferenceText} numberOfLines={1}>
+                                Researching {product_details.category}s
+                            </Text>
+                        </View>
+                    )}
+                </View>
+
+                <View style={styles.footer}>
+                    <View style={styles.priceContainer}>
+                        {product_details?.price && (
+                            <Text style={styles.price}>{product_details.price}</Text>
+                        )}
+                    </View>
+
+                    <TouchableOpacity style={styles.buttonFilled} onPress={openLink}>
+                        <Text style={styles.buttonFilledText}>View</Text>
+                        <Ionicons name="chevron-forward" size={14} color="#fff" />
+                    </TouchableOpacity>
+                </View>
             </View>
         </View>
     );
@@ -70,116 +87,112 @@ const styles = StyleSheet.create({
     card: {
         backgroundColor: '#fff',
         borderRadius: 16,
-        marginBottom: 16,
+        marginBottom: 12,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
+        shadowOpacity: 0.05,
         shadowRadius: 8,
-        elevation: 4,
+        elevation: 2,
         overflow: 'hidden',
         flexDirection: 'row',
-        height: 180,
+        height: 140,
     },
     imageContainer: {
-        width: 140,
+        width: 120,
         height: '100%',
         position: 'relative',
     },
     image: {
         width: '100%',
         height: '100%',
+        backgroundColor: '#f8f9fa',
     },
     placeholderImage: {
         width: '100%',
         height: '100%',
-        backgroundColor: '#f0f0f0',
+        backgroundColor: '#f8f9fa',
         justifyContent: 'center',
         alignItems: 'center',
     },
     badge: {
         position: 'absolute',
-        top: 10,
-        left: 10,
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: 'rgba(0,0,0,0.6)',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 8,
-    },
-    badgeText: {
-        color: '#fff',
-        fontSize: 10,
-        fontWeight: 'bold',
-        marginLeft: 4,
+        top: 8,
+        left: 8,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        padding: 4,
+        borderRadius: 6,
     },
     content: {
         flex: 1,
-        padding: 16,
+        padding: 12,
         justifyContent: 'space-between',
     },
     metaRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        marginBottom: 2,
     },
     category: {
-        fontSize: 10,
+        fontSize: 9,
         fontWeight: '700',
-        color: '#999',
+        color: '#9AA0A6',
         letterSpacing: 0.5,
     },
     brand: {
-        fontSize: 10,
+        fontSize: 9,
         fontWeight: '600',
-        color: '#666',
-        marginLeft: 6,
+        color: '#5F6368',
+        marginLeft: 4,
     },
     title: {
-        fontSize: 16,
+        fontSize: 14,
         fontWeight: '700',
         color: '#202124',
-        marginTop: 4,
-        marginBottom: 8,
-    },
-    priceRow: {
-        marginBottom: 8,
-    },
-    price: {
-        fontSize: 18,
-        fontWeight: '800',
-        color: '#1A73E8',
+        lineHeight: 18,
     },
     inferenceBox: {
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: '#F3E8FD',
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: 8,
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 6,
+        marginTop: 4,
         alignSelf: 'flex-start',
-        marginBottom: 10,
     },
     inferenceText: {
-        fontSize: 11,
+        fontSize: 10,
         color: '#9334E6',
         fontWeight: '600',
-        marginLeft: 6,
+        marginLeft: 4,
+    },
+    footer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginTop: 4,
+    },
+    priceContainer: {
+        flex: 1,
+    },
+    price: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: '#1A73E8',
     },
     buttonFilled: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#1A1A1A',
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 20,
-        alignSelf: 'flex-start',
+        backgroundColor: '#202124',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 12,
     },
     buttonFilledText: {
         color: '#fff',
-        fontSize: 12,
-        fontWeight: '600',
-        marginRight: 6,
+        fontSize: 11,
+        fontWeight: '700',
+        marginRight: 4,
     },
 });
 

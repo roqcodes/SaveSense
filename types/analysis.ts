@@ -1,4 +1,4 @@
-export type IntentType = 'event' | 'product' | 'travel' | 'food' | 'content_cluster' | 'general';
+export type IntentType = 'event' | 'product' | 'travel' | 'food' | 'watchlist' | 'general';
 
 export interface AnalysisResult {
     intent_type: IntentType;
@@ -26,6 +26,7 @@ export interface AnalysisResult {
         price: string | null;
         brand: string | null;
     };
+    registration_url: string | null;
     bullets: string[];
     tags: string[];
     confidence_score: number;

@@ -1,4 +1,3 @@
-import ContentClusterCard from '@/components/cards/ContentClusterCard';
 import EventCard from '@/components/cards/EventCard';
 import FoodCard from '@/components/cards/FoodCard';
 import GeneralCard from '@/components/cards/GeneralCard';
@@ -21,8 +20,7 @@ const AnalysisCard: React.FC<AnalysisCardProps> = ({ analysis }) => {
             return <TravelCard data={analysis} />;
         case 'food':
             return <FoodCard data={analysis} />;
-        case 'content_cluster':
-            return <ContentClusterCard data={analysis} />;
+        case 'watchlist':
         case 'general':
         default:
             return <GeneralCard data={analysis} />;

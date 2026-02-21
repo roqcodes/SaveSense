@@ -9,11 +9,17 @@ interface TravelCardProps {
 
 const TravelCard: React.FC<TravelCardProps> = ({ data }) => {
     const { title, location, bullets, media } = data;
+    const anyData = data as any;
+
+    const imageUrl = media?.image_url ||
+        media?.thumbnail_url ||
+        anyData.metadata?.image ||
+        anyData.metadata?.mediaUrl;
 
     const openMaps = () => {
-        if (location.maps_link) {
+        if (location?.maps_link) {
             Linking.openURL(location.maps_link);
-        } else if (location.address || location.venue_name) {
+        } else if (location?.address || location?.venue_name) {
             const query = encodeURIComponent(location.address || location.venue_name || '');
             Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`);
         }
@@ -21,8 +27,12 @@ const TravelCard: React.FC<TravelCardProps> = ({ data }) => {
 
     return (
         <View style={styles.card}>
-            {media.image_url && (
-                <Image source={{ uri: media.image_url }} style={styles.image} resizeMode="cover" />
+            {imageUrl ? (
+                <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+            ) : (
+                <View style={[styles.image, { justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8f9fa' }]}>
+                    <Ionicons name="map-outline" size={48} color="#ccc" />
+                </View>
             )}
             <View style={styles.content}>
                 <View style={styles.header}>

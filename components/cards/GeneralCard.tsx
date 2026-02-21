@@ -9,6 +9,12 @@ interface GeneralCardProps {
 
 const GeneralCard: React.FC<GeneralCardProps> = ({ data }) => {
     const { title, summary, media, bullets } = data;
+    const anyData = data as any;
+
+    const imageUrl = media?.image_url ||
+        media?.thumbnail_url ||
+        anyData.metadata?.image ||
+        anyData.metadata?.mediaUrl;
 
     const openLink = () => {
         console.log('Open link clicked');
@@ -16,8 +22,12 @@ const GeneralCard: React.FC<GeneralCardProps> = ({ data }) => {
 
     return (
         <View style={styles.card}>
-            {media.image_url && (
-                <Image source={{ uri: media.image_url }} style={styles.image} resizeMode="cover" />
+            {imageUrl ? (
+                <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+            ) : (
+                <View style={[styles.image, { justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8f9fa' }]}>
+                    <Ionicons name="document-text-outline" size={48} color="#ccc" />
+                </View>
             )}
             <View style={styles.content}>
                 <View style={styles.header}>
