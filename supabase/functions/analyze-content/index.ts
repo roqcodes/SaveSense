@@ -109,6 +109,7 @@ interface TMDbResult {
     rating: number | null;
     mediaType: 'movie' | 'tv';
     genres: string[];
+    watched: boolean;
 }
 
 async function validateWithTMDb(query: string): Promise<TMDbResult | null> {
@@ -167,6 +168,7 @@ async function validateWithTMDb(query: string): Promise<TMDbResult | null> {
             rating: match.vote_average || null,
             mediaType: match.media_type,
             genres,
+            watched: false,
         };
     } catch (e) {
         console.error('[TMDb] Error:', e);
@@ -249,6 +251,7 @@ ${tmdbResult.posterUrl ? `Poster Image: ${tmdbResult.posterUrl}` : ''}
 CLASSIFICATION: This MUST be classified as "watchlist".
 Use these tags: #watchlist, #${tmdbResult.mediaType}, #${tmdbResult.title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}, ${tmdbResult.genres.map(g => '#' + g.toLowerCase().replace(/\s+/g, '_')).join(', ')}
 Use the poster URL as the image_url in the media field.
+Include watchlist_details: { media_type: "${tmdbResult.mediaType}", title: "${tmdbResult.title}", poster_url: "${tmdbResult.posterUrl || ''}", watched: false }
 `;
                 } else {
                     // TMDb didn't validate, but the query strongly suggests entertainment
@@ -358,6 +361,12 @@ Output strictly in the following JSON format:
     "brand": "string | null"
   },
   "registration_url": "string | null",
+  "watchlist_details": {
+    "media_type": "movie | tv",
+    "title": "string",
+    "poster_url": "string | null",
+    "watched": false
+  },
   "bullets": ["string"],
   "tags": ["string"],
   "confidence_score": 0-1
@@ -371,6 +380,7 @@ Rules:
 - Extract location only if explicitly present.
 - For location data, always generate a maps_link in the format "https://www.google.com/maps/search/?api=1&query=PLACE+NAME+ADDRESS" if venue_name or address is available.
 - If the content is about a movie, TV show, web series, sitcom, anime, or any video content intended for later viewing → classify as "watchlist".
+- For watchlist items, always populate watchlist_details.
 - If the content is an event with a registration/RSVP link, extract that URL into registration_url.
 - Use bullets for useful structured insights.
 - Assign priority_score (0–100).

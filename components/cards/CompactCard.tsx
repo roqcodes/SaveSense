@@ -5,6 +5,7 @@ import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 interface CompactCardProps {
+    id: string;
     data: AnalysisResult;
     sourceUrl?: string;
     createdAt?: string;
@@ -28,7 +29,7 @@ const INTENT_ICONS: Record<string, string> = {
     general: 'document-text',
 };
 
-const CompactCard: React.FC<CompactCardProps> = ({ data, sourceUrl, createdAt }) => {
+const CompactCard: React.FC<CompactCardProps> = ({ id, data, sourceUrl, createdAt }) => {
     const router = useRouter();
     const anyData = data as any;
 
@@ -57,6 +58,7 @@ const CompactCard: React.FC<CompactCardProps> = ({ data, sourceUrl, createdAt })
         router.push({
             pathname: '/detail',
             params: {
+                id,
                 analysis: JSON.stringify(data),
                 sourceUrl: sourceUrl || '',
             },
@@ -88,6 +90,14 @@ const CompactCard: React.FC<CompactCardProps> = ({ data, sourceUrl, createdAt })
                         <Text style={styles.dateText}>{formatDate(createdAt)}</Text>
                     )}
                 </View>
+
+                {/* Watched Badge */}
+                {data.watchlist_details?.watched && (
+                    <View style={styles.watchedBadge}>
+                        <Ionicons name="checkmark-circle" size={12} color="#0F9D58" />
+                        <Text style={styles.watchedText}>WATCHED</Text>
+                    </View>
+                )}
 
                 {/* Title */}
                 <Text style={styles.title} numberOfLines={1}>
@@ -192,6 +202,22 @@ const styles = StyleSheet.create({
         fontSize: 10,
         color: '#5F6368',
         fontWeight: '600',
+    },
+    watchedBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#E8F5E9',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+        alignSelf: 'flex-start',
+        marginBottom: 4,
+        gap: 2,
+    },
+    watchedText: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#0F9D58',
     },
 });
 

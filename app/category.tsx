@@ -39,7 +39,7 @@ export default function CategoryScreen() {
     const { type } = useLocalSearchParams<{ type: string }>();
     const meta = CATEGORY_META[type || ''] || CATEGORY_META.general;
 
-    const [items, setItems] = useState<{ analysis: AnalysisResult; sourceUrl: string; createdAt: string }[]>([]);
+    const [items, setItems] = useState<{ id: string; analysis: AnalysisResult; sourceUrl: string; createdAt: string }[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
 
@@ -55,12 +55,13 @@ export default function CategoryScreen() {
                 return;
             }
 
-            const results: { analysis: AnalysisResult; sourceUrl: string; createdAt: string }[] = [];
+            const results: { id: string; analysis: AnalysisResult; sourceUrl: string; createdAt: string }[] = [];
             (data || []).forEach((entry: DbEntry) => {
                 if (entry.metadata?.analysis) {
                     const analysis = entry.metadata.analysis as AnalysisResult;
                     if (analysis.intent_type === type) {
                         results.push({
+                            id: entry.id,
                             analysis,
                             sourceUrl: entry.value,
                             createdAt: entry.created_at,
@@ -114,6 +115,7 @@ export default function CategoryScreen() {
                     keyExtractor={(_, index) => index.toString()}
                     renderItem={({ item }) => (
                         <CompactCard
+                            id={item.id}
                             data={item.analysis}
                             sourceUrl={item.sourceUrl}
                             createdAt={item.createdAt}

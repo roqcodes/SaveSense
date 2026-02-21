@@ -38,6 +38,7 @@ interface DbEntry {
 }
 
 interface AnalyzedEntry {
+  id: string;
   analysis: AnalysisResult;
   sourceUrl: string;
   createdAt: string;
@@ -155,6 +156,7 @@ export default function HomeScreen() {
     return entries
       .filter(e => e.metadata?.analysis)
       .map(e => ({
+        id: e.id,
         analysis: e.metadata.analysis as AnalysisResult,
         sourceUrl: e.value,
         createdAt: e.created_at,
@@ -302,7 +304,8 @@ export default function HomeScreen() {
             {filteredEntries.length > 0 ? (
               filteredEntries.map((item, index) => (
                 <CompactCard
-                  key={index}
+                  key={item.id}
+                  id={item.id}
                   data={item.analysis}
                   sourceUrl={item.sourceUrl}
                   createdAt={item.createdAt}
@@ -443,7 +446,8 @@ export default function HomeScreen() {
                 <Text style={styles.sectionTitle}>All Saved ({analyzedEntries.length})</Text>
                 {analyzedEntries.map((item, index) => (
                   <CompactCard
-                    key={index}
+                    key={item.id}
+                    id={item.id}
                     data={item.analysis}
                     sourceUrl={item.sourceUrl}
                     createdAt={item.createdAt}
