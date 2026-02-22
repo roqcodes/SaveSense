@@ -4,44 +4,31 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { Redirect, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Image, View } from 'react-native';
 import 'react-native-reanimated';
 
-import { ShareOverlay } from '@/components/ShareOverlay';
-import { ShareIntentProvider, useShareIntent } from 'expo-share-intent';
+
 
 function RootLayoutNav() {
   const { session, loading } = useAuth();
   const segments = useSegments();
   const colorScheme = useColorScheme();
-  const { hasShareIntent, resetShareIntent } = useShareIntent();
-  const [showShareOverlay, setShowShareOverlay] = React.useState(false);
 
-  React.useEffect(() => {
-    if (hasShareIntent && session) {
-      setShowShareOverlay(true);
-    }
-  }, [hasShareIntent, !!session]);
 
   if (loading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" />
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' }}>
+        <Image
+          source={require('@/assets/images/logo.png')}
+          style={{ width: 120, height: 120, marginBottom: 20 }}
+          resizeMode="contain"
+        />
+        <ActivityIndicator size="large" color="#4285F4" />
       </View>
     );
   }
 
-  // If we are in share mode, render ONLY the overlay for a clean transient UI
-  if (showShareOverlay) {
-    return (
-      <View style={{ flex: 1, backgroundColor: 'transparent' }}>
-        <ShareOverlay onComplete={() => {
-          setShowShareOverlay(false);
-          resetShareIntent();
-        }} />
-      </View>
-    );
-  }
+
 
   const inAuthGroup = segments[0] === ('login' as string) || segments[0] === ('auth' as string);
 
@@ -77,9 +64,7 @@ function RootLayoutNav() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <ShareIntentProvider>
-        <RootLayoutNav />
-      </ShareIntentProvider>
+      <RootLayoutNav />
     </AuthProvider>
   );
 }
