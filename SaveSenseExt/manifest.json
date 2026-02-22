@@ -1,0 +1,28 @@
+{
+    "manifest_version": 3,
+    "name": "SaveSense",
+    "version": "1.0.0",
+    "description": "A sleek bookmark manager — save, search, and organize your favourite pages.",
+    "permissions": [
+        "activeTab",
+        "storage",
+        "scripting",
+        "identity",
+        "tabs"
+    ],
+    "host_permissions": [
+        "https://ljfzdriqsmyzhcmospif.supabase.co/*"
+    ],
+    "action": {
+        "default_popup": "popup.html",
+        "default_icon": {
+            "128": "icons/icon128.png"
+        }
+    },
+    "icons": {
+        "128": "icons/icon128.png"
+    },
+    "background": {
+        "service_worker": "background.js"
+    }
+}
