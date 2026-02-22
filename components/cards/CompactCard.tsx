@@ -5,9 +5,12 @@ import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 interface CompactCardProps {
+    id: string;
     data: AnalysisResult;
     sourceUrl?: string;
     createdAt?: string;
+    onToggleWatched?: () => void;
+    hideBadge?: boolean;
 }
 
 const INTENT_COLORS: Record<string, string> = {
@@ -28,7 +31,7 @@ const INTENT_ICONS: Record<string, string> = {
     general: 'document-text',
 };
 
-const CompactCard: React.FC<CompactCardProps> = ({ data, sourceUrl, createdAt }) => {
+const CompactCard: React.FC<CompactCardProps> = ({ id, data, sourceUrl, createdAt, onToggleWatched, hideBadge }) => {
     const router = useRouter();
     const anyData = data as any;
 
@@ -57,6 +60,7 @@ const CompactCard: React.FC<CompactCardProps> = ({ data, sourceUrl, createdAt })
         router.push({
             pathname: '/detail',
             params: {
+                id,
                 analysis: JSON.stringify(data),
                 sourceUrl: sourceUrl || '',
             },
@@ -78,12 +82,14 @@ const CompactCard: React.FC<CompactCardProps> = ({ data, sourceUrl, createdAt })
             <View style={styles.content}>
                 {/* Top row: intent badge + date */}
                 <View style={styles.topRow}>
-                    <View style={[styles.intentBadge, { backgroundColor: intentColor + '15' }]}>
-                        <Ionicons name={intentIcon as any} size={10} color={intentColor} />
-                        <Text style={[styles.intentText, { color: intentColor }]}>
-                            {data.intent_type.replace('_', ' ').toUpperCase()}
-                        </Text>
-                    </View>
+                    {!hideBadge && (
+                        <View style={[styles.intentBadge, { backgroundColor: intentColor + '15' }]}>
+                            <Ionicons name={intentIcon as any} size={10} color={intentColor} />
+                            <Text style={[styles.intentText, { color: intentColor }]}>
+                                {data.intent_type.replace('_', ' ').toUpperCase()}
+                            </Text>
+                        </View>
+                    )}
                     {createdAt && (
                         <Text style={styles.dateText}>{formatDate(createdAt)}</Text>
                     )}
@@ -112,6 +118,43 @@ const CompactCard: React.FC<CompactCardProps> = ({ data, sourceUrl, createdAt })
                 <Text style={styles.summary} numberOfLines={data.intent_type === 'product' ? 1 : 2}>
                     {data.summary}
                 </Text>
+
+                {/* Watchlist Quick Action */}
+                {data.intent_type === 'watchlist' && onToggleWatched && (
+                    <TouchableOpacity
+                        style={[
+                            styles.watchedToggle,
+                            anyData.user_state?.is_watched ? styles.watchedToggleActive : styles.watchedToggleInactive
+                        ]}
+                        onPress={(e) => {
+                            e.stopPropagation();
+                            onToggleWatched();
+                        }}
+                        activeOpacity={0.6}
+                    >
+                        <Ionicons
+                            name={anyData.user_state?.is_watched ? "checkmark-done-circle" : "checkmark-circle-outline"}
+                            size={14}
+                            color={anyData.user_state?.is_watched ? "#7C4DFF" : "#9AA0A6"}
+                        />
+                        <Text style={[
+                            styles.watchedToggleText,
+                            { color: anyData.user_state?.is_watched ? "#7C4DFF" : "#6B7280" }
+                        ]}>
+                            {anyData.user_state?.is_watched ? 'Watched' : 'Mark as Watched'}
+                        </Text>
+                    </TouchableOpacity>
+                )}
+
+                {/* Deadline Indicator for Events */}
+                {data.intent_type === 'event' && data.time_sensitive?.deadline && (
+                    <View style={styles.deadlineIndicator}>
+                        <Ionicons name="alarm-outline" size={12} color="#D93025" />
+                        <Text style={styles.deadlineIndicatorText}>
+                            Deadline: {new Date(data.time_sensitive.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        </Text>
+                    </View>
+                )}
             </View>
         </TouchableOpacity>
     );
@@ -218,6 +261,46 @@ const styles = StyleSheet.create({
         fontSize: 10,
         color: '#5F6368',
         fontWeight: '600',
+    },
+    watchedToggle: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        marginTop: 8,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 20,
+        alignSelf: 'flex-start',
+        borderWidth: 1,
+    },
+    watchedToggleInactive: {
+        backgroundColor: '#F9FAFB',
+        borderColor: '#E5E7EB',
+    },
+    watchedToggleActive: {
+        backgroundColor: '#F3E5F5',
+        borderColor: '#EDE7F6',
+    },
+    watchedToggleText: {
+        fontSize: 10,
+        fontWeight: '700',
+        letterSpacing: 0.1,
+    },
+    deadlineIndicator: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        marginTop: 6,
+        backgroundColor: '#FCE8E6',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+        alignSelf: 'flex-start',
+    },
+    deadlineIndicatorText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#D93025',
     },
 });
 

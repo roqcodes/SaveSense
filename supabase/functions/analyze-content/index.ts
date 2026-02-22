@@ -184,6 +184,12 @@ serve(async (req) => {
     try {
         const { content, metadata, content_type } = await req.json();
 
+        // ── Clean metadata to prevent AI hallucination ──
+        const cleanMetadata = { ...(metadata || {}) };
+        if (cleanMetadata.analysis) delete cleanMetadata.analysis;
+        if (cleanMetadata.intent_type) delete cleanMetadata.intent_type;
+        if (cleanMetadata.tags) delete cleanMetadata.tags;
+
         if (!OPENROUTER_API_KEY) {
             throw new Error('OPENROUTER_API_KEY is not set');
         }
@@ -239,7 +245,7 @@ serve(async (req) => {
                     movieContext = `
 [IMPORTANT — Movie/TV Show Validated via TMDb Database]
 This content is a confirmed ${tmdbResult.mediaType === 'tv' ? 'TV Series' : 'Movie'}.
-Title: ${tmdbResult.title}
+Verified Title: ${tmdbResult.title}
 Overview: ${tmdbResult.overview}
 ${tmdbResult.releaseDate ? `Release Date: ${tmdbResult.releaseDate}` : ''}
 ${tmdbResult.rating ? `Rating: ${tmdbResult.rating}/10` : ''}
@@ -247,6 +253,7 @@ ${tmdbResult.genres.length > 0 ? `Genres: ${tmdbResult.genres.join(', ')}` : ''}
 ${tmdbResult.posterUrl ? `Poster Image: ${tmdbResult.posterUrl}` : ''}
 
 CLASSIFICATION: This MUST be classified as "watchlist".
+TITLE: You MUST use the "Verified Title" provided above exactly: "${tmdbResult.title}".
 Use these tags: #watchlist, #${tmdbResult.mediaType}, #${tmdbResult.title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}, ${tmdbResult.genres.map(g => '#' + g.toLowerCase().replace(/\s+/g, '_')).join(', ')}
 Use the poster URL as the image_url in the media field.
 `;
@@ -350,14 +357,15 @@ You are an AI assistant for the SaveSense app, specialized in smart content clas
 Your primary goal is to analyze the following content and extract structured data.
 
 IMPORTANT CLASSIFICATION RULE:
-- "watchlist" is the priority category for ANY entertainment media. This includes movies, television shows, anime, documentaries, YouTube videos, trailers, web series, and sitcoms.
-- Even if it's a YouTube link, if it's a video → classify as "watchlist".
-- If it's a review of a movie or a product related to a film → classify as "watchlist".
+- "watchlist" is strictly for watchable feature films, movies, full documentaries, and official movie trailers/teasers.
+- EXCLUSIVE RULE: Do NOT use "watchlist" for celebrity interviews, press tours, producer talk-shows, actor news, red carpet events, or movie promotions unless it's the actual trailer. These should be "general".
+- Use "event" for concerts, meetups, workshops, or any time-sensitive gathering, even if it's a video recording or on YouTube.
+- Only classify as "watchlist" if the primary content is the movie itself or a direct trailer/teaser for it.
 
 Input Content:
 Type: ${content_type}
 URL/Content: ${content}
-Metadata: ${JSON.stringify(metadata)}
+Metadata: ${JSON.stringify(cleanMetadata)}
 
 [Scraped Website Content (High Priority)]:
 ${additionalContext ? additionalContext : "No additional content could be scraped."}
@@ -366,8 +374,8 @@ ${movieContext ? movieContext : ""}
 
 Step 1 — Define Intent Categories
 Classify the content into EXACTLY ONE of these categories:
-- watchlist (MUST use for: movies, TV series, sitcoms, web series, anime, documentaries, YouTube videos, trailers, theater plays, any video/film content)
-- event (conferences, meetups, workshops, hackathons, concerts, sales, deadlines, webinars)
+- watchlist (MUST use only for: movies, feature films, documentaries, theater plays, cinema content)
+- event (conferences, meetups, workshops, hackathons, concerts, sales, deadlines, webinars, theater performances, live shows)
 - product (items for purchase, physical goods, consumer tech, deals)
 - travel (destinations, trips, hotels, flight itineraries, travel blogs)
 - food (restaurants, recipes, cafes, bars, menu items)
@@ -420,6 +428,14 @@ Rules:
 - Use bullets for useful structured insights.
 - Assign priority_score (0–100).
 - Assign confidence_score (0–1).
+- EXTREMELY IMPORTANT - EVENT DEADLINES:
+  For "event" intent, you MUST aggressively search for registration deadlines, RSVP cutoffs, application dates, or ticket sale ends. 
+  Capture the latest possible time/date for action into the "deadline" field. If multiple deadlines exist, prioritize the most immediate one that requires user action (e.g., registration).
+- EXTREMELY IMPORTANT - WATCHLIST TITLE: 
+  If the intent_type is "watchlist", the "title" property MUST only contain the name of the Movie or TV Show. 
+  REMOVE any of the following if present: "Official Trailer", "Teaser", "Full Movie", platform names like "YouTube" or "Netflix", "HD", "4K", and all leading/trailing promotional fluff.
+  Example Bad Title: "The Batman Official Trailer #1 (2022) - YouTube"
+  Example Good Title: "The Batman"
 - Output ONLY valid JSON. No explanation.
 `;
 
@@ -438,11 +454,11 @@ Rules:
                 "messages": [
                     {
                         "role": "system",
-                        "content": "You are a specialized content classifier. You MUST output ONLY valid JSON. Your highest priority is classifying any entertainment, video, movie, or series content as 'watchlist'."
+                        "content": "You are a specialized content classifier. You MUST output ONLY valid JSON. Classify movies as 'watchlist' and concerts/workshops/gatherings as 'event'."
                     },
                     {
                         "role": "user",
-                        "content": prompt + "\n\nFINAL REMINDER: If this is a movie, series, trailer, or video, intent_type MUST be 'watchlist'. DO NOT use 'general' or 'product'."
+                        "content": prompt + "\n\nFINAL REMINDER: Only use 'watchlist' if it's a movie/film. If it's a concert, workshop, or video recording of an event, use 'event'. DO NOT use 'general' if it's an event."
                     }
                 ]
             })
@@ -481,12 +497,16 @@ Rules:
             throw new Error("Failed to parse LLM response as JSON");
         }
 
-        // ── Post-Analysis Override ──
-        // Ensure movie/series content ALWAYS goes to watchlist
-        const WL_KEYWORDS = [
-            'movie', 'series', 'film', 'episode', 'season', 'trailer', 'drama',
-            'cinema', 'documentary', 'animation', 'anime', 'sitcom', 'vlog',
-            'ott', 'netflix', 'disney+', 'hulu', 'hbo', 'prime video', 'youtube video'
+        // Ensure MOVIE/FILM content ALWAYS goes to watchlist
+        // Generic YouTube, Video content, or Interviews stay in general unless it is a movie/trailer
+        const MOVIE_KEYWORDS = [
+            'movie', 'film', 'cinema', 'theatre', 'theater', 'full documentar', 'motion picture',
+            'feature film', 'short film', 'trailer', 'teaser', 'official trailer', 'official teaser'
+        ];
+
+        const EXCLUDE_KEYWORDS = [
+            'interview', 'talk show', 'podcast', 'promotion', 'press tour', 'behind the scene',
+            'red carpet', 'actor reaction', 'cast reaction', 'news'
         ];
 
         const titleStr = String(analysisResult.title || "").toLowerCase();
@@ -495,27 +515,41 @@ Rules:
             ? analysisResult.tags.map((t: any) => String(t).toLowerCase())
             : [];
 
-        const isWatchlistKeyword = WL_KEYWORDS.some(kw =>
+        const isMovieKeyword = MOVIE_KEYWORDS.some(kw =>
             titleStr.includes(kw) ||
             summaryStr.includes(kw) ||
             currentTags.some((t: string) => t.includes(kw))
         );
 
-        if (isWatchlistKeyword || analysisResult.intent_type === 'watchlist') {
-            console.log(`[Post-Analysis Override] Forcing intent_type -> watchlist`);
-            analysisResult.intent_type = 'watchlist';
+        const hasExcludeKeyword = EXCLUDE_KEYWORDS.some(kw =>
+            titleStr.includes(kw) ||
+            summaryStr.includes(kw) ||
+            currentTags.some((t: string) => t.includes(kw))
+        );
 
-            // Ensure watchlist tag is present
-            if (!currentTags.some((t: string) => t.includes('watchlist'))) {
-                analysisResult.tags = [...(analysisResult.tags || []), 'watchlist'];
+        if ((isMovieKeyword && !hasExcludeKeyword) || analysisResult.intent_type === 'watchlist') {
+            // Re-verify if AI chose watchlist but it has exclude keywords
+            if (hasExcludeKeyword && analysisResult.intent_type === 'watchlist') {
+                console.log(`[Post-Analysis Override] Overriding AI decision: watchlist -> general due to exclude keywords`);
+                analysisResult.intent_type = 'general';
+            } else if (isMovieKeyword && !hasExcludeKeyword) {
+                console.log(`[Post-Analysis Override] Forcing intent_type -> watchlist`);
+                analysisResult.intent_type = 'watchlist';
+
+                // Ensure watchlist tag is present
+                if (!currentTags.some((t: string) => t.includes('watchlist'))) {
+                    analysisResult.tags = [...(analysisResult.tags || []), 'watchlist'];
+                }
             }
         }
 
         // Final safety check: Block any legacy categories like 'content_cluster'
         const forbiddenIntents = ['content_cluster', 'cluster', 'article', 'news'];
         if (forbiddenIntents.includes(analysisResult.intent_type)) {
-            console.log(`[Safety Check] Mapping forbidden intent '${analysisResult.intent_type}' to 'general'`);
-            analysisResult.intent_type = 'general';
+            console.log(`[Safety Check] Mapping forbidden intent '${analysisResult.intent_type}' to proper category`);
+            // If it had movie keywords but was hallucinated as content_cluster, it would have been caught above.
+            // If not, it defaults to general.
+            analysisResult.intent_type = isMovieKeyword ? 'watchlist' : 'general';
         }
 
         return new Response(JSON.stringify(analysisResult), {

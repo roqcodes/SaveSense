@@ -199,6 +199,16 @@ const SlideshowCarousel: React.FC<SlideshowCarouselProps> = ({
                         <Text style={styles.summary} numberOfLines={2}>
                             {analysis.summary}
                         </Text>
+
+                        {/* Deadline Indicator for Events */}
+                        {analysis.intent_type === 'event' && analysis.time_sensitive?.deadline && (
+                            <View style={styles.deadlineIndicator}>
+                                <Ionicons name="alarm-outline" size={12} color="#D93025" />
+                                <Text style={styles.deadlineIndicatorText}>
+                                    Deadline: {new Date(analysis.time_sensitive.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                </Text>
+                            </View>
+                        )}
                     </View>
                 </View>
             </TouchableOpacity>
@@ -349,6 +359,22 @@ const styles = StyleSheet.create({
         width: 18,
         borderRadius: 4,
         backgroundColor: '#4285F4',
+    },
+    deadlineIndicator: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        marginTop: 4,
+        backgroundColor: '#FCE8E6',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+        alignSelf: 'flex-start',
+    },
+    deadlineIndicatorText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#D93025',
     },
 });
 

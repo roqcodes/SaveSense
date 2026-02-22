@@ -1,8 +1,11 @@
+import { supabase } from '@/lib/supabase';
 import { AnalysisResult } from '@/types/analysis';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
+    ActivityIndicator,
+    Alert,
     Image,
     Linking,
     Platform,
@@ -33,7 +36,8 @@ const INTENT_LABELS: Record<string, string> = {
 
 export default function DetailScreen() {
     const router = useRouter();
-    const { analysis: analysisParam, sourceUrl } = useLocalSearchParams<{
+    const { id, analysis: analysisParam, sourceUrl } = useLocalSearchParams<{
+        id: string;
         analysis: string;
         sourceUrl: string;
     }>();
@@ -57,6 +61,11 @@ export default function DetailScreen() {
 
     // ── Deadline countdown ──
     const [countdown, setCountdown] = useState('');
+    const [isWatched, setIsWatched] = useState(
+        (data as any).user_state?.is_watched === true
+    );
+    const [isUpdatingWatched, setIsUpdatingWatched] = useState(false);
+
     const deadlineStr = data.time_sensitive?.deadline || null;
 
     useEffect(() => {
@@ -90,6 +99,49 @@ export default function DetailScreen() {
         }
     };
 
+    const toggleWatched = async () => {
+        if (!id) return;
+        setIsUpdatingWatched(true);
+        try {
+            const nextState = !isWatched;
+
+            // Get current entry to preserve other metadata
+            const { data: entry, error: fetchError } = await supabase
+                .from('shared_entries')
+                .select('metadata')
+                .eq('id', id)
+                .single();
+
+            if (fetchError) throw fetchError;
+
+            const updatedMetadata = {
+                ...(entry.metadata || {}),
+                analysis: {
+                    ...(entry.metadata?.analysis || {}),
+                    user_state: {
+                        ...(entry.metadata?.analysis?.user_state || {}),
+                        is_watched: nextState
+                    }
+                }
+            };
+
+            const { error: updateError } = await supabase
+                .from('shared_entries')
+                .update({ metadata: updatedMetadata })
+                .eq('id', id);
+
+            if (updateError) throw updateError;
+
+            setIsWatched(nextState);
+            Alert.alert('Success', nextState ? 'Marked as watched' : 'Moved back to to-watch');
+        } catch (err) {
+            console.error('Toggle watched error:', err);
+            Alert.alert('Error', 'Failed to update watched status');
+        } finally {
+            setIsUpdatingWatched(false);
+        }
+    };
+
     const openInMaps = () => {
         let url = data.location?.maps_link;
         if (!url) {
@@ -115,6 +167,31 @@ export default function DetailScreen() {
                 console.error('Failed to open registration URL:', err)
             );
         }
+    };
+
+    const addToCalendar = () => {
+        const start = data.time_sensitive?.start_date;
+        if (!start) return;
+
+        const formatGCalDate = (dateStr: string) => {
+            return new Date(dateStr).toISOString().replace(/-|:|\.\d\d\d/g, "");
+        };
+
+        const eventTitle = encodeURIComponent(data.title);
+        const details = encodeURIComponent(data.summary || '');
+        const location = encodeURIComponent([data.location?.venue_name, data.location?.address].filter(Boolean).join(', '));
+
+        let dates = formatGCalDate(start);
+        if (data.time_sensitive?.end_date) {
+            dates += `/${formatGCalDate(data.time_sensitive.end_date)}`;
+        } else {
+            // Default to 1 hour if no end date
+            const end = new Date(new Date(start).getTime() + 60 * 60 * 1000).toISOString();
+            dates += `/${formatGCalDate(end)}`;
+        }
+
+        const url = `https://www.google.com/calendar/render?action=TEMPLATE&text=${eventTitle}&dates=${dates}&details=${details}&location=${location}`;
+        Linking.openURL(url).catch(err => console.error('Calendar error:', err));
     };
 
     const formatDate = (dateStr: string | null) => {
@@ -201,8 +278,42 @@ export default function DetailScreen() {
                 )}
 
                 {/* ═══ ACTION BUTTONS ═══ */}
-                {(hasLocation || hasRegistration) && (
+                {(hasLocation || hasRegistration || data.intent_type === 'watchlist') && (
                     <View style={styles.actionsContainer}>
+                        {data.intent_type === 'watchlist' && (
+                            <TouchableOpacity
+                                style={[styles.actionBtn, isWatched && { backgroundColor: '#F3E5F5' }]}
+                                onPress={toggleWatched}
+                                disabled={isUpdatingWatched}
+                            >
+                                <View style={[styles.actionIconCircle, { backgroundColor: isWatched ? '#EDE7F6' : '#F3E5F5' }]}>
+                                    {isUpdatingWatched ? (
+                                        <ActivityIndicator size="small" color="#7C4DFF" />
+                                    ) : (
+                                        <Ionicons
+                                            name={isWatched ? "checkmark-circle" : "play-circle-outline"}
+                                            size={20}
+                                            color="#7C4DFF"
+                                        />
+                                    )}
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.actionBtnTitle}>
+                                        {isWatched ? 'Watched' : 'Mark as Watched'}
+                                    </Text>
+                                    <Text style={styles.actionBtnSubtitle}>
+                                        {isWatched ? 'Moved to watched tab' : 'Add to your watched collection'}
+                                    </Text>
+                                </View>
+                                {!isUpdatingWatched && (
+                                    <Ionicons
+                                        name={isWatched ? "refresh-outline" : "chevron-forward"}
+                                        size={16}
+                                        color="#9AA0A6"
+                                    />
+                                )}
+                            </TouchableOpacity>
+                        )}
                         {hasLocation && (
                             <TouchableOpacity style={styles.actionBtn} onPress={openInMaps}>
                                 <View style={[styles.actionIconCircle, { backgroundColor: '#E8F5E9' }]}>
@@ -227,6 +338,18 @@ export default function DetailScreen() {
                                     <Text style={styles.actionBtnSubtitle}>Open registration page</Text>
                                 </View>
                                 <Ionicons name="open-outline" size={16} color="#9AA0A6" />
+                            </TouchableOpacity>
+                        )}
+                        {isEvent && data.time_sensitive?.start_date && (
+                            <TouchableOpacity style={styles.actionBtn} onPress={addToCalendar}>
+                                <View style={[styles.actionIconCircle, { backgroundColor: '#FFF9C4' }]}>
+                                    <Ionicons name="calendar" size={18} color="#FBC02D" />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.actionBtnTitle}>Add to Calendar</Text>
+                                    <Text style={styles.actionBtnSubtitle}>Save to Google Calendar</Text>
+                                </View>
+                                <Ionicons name="add-circle-outline" size={16} color="#9AA0A6" />
                             </TouchableOpacity>
                         )}
                     </View>

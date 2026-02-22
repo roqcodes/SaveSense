@@ -158,6 +158,7 @@ export default function SavedScreen() {
             const content = item.metadata?.analysis ? (
               <View style={styles.cardWrapper}>
                 <CompactCard
+                  id={item.id}
                   data={item.metadata.analysis}
                   sourceUrl={item.value}
                   createdAt={item.created_at}

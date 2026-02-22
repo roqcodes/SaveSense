@@ -2,8 +2,8 @@ import CompactCard from '@/components/cards/CompactCard';
 import { supabase } from '@/lib/supabase';
 import { AnalysisResult } from '@/types/analysis';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
     ActivityIndicator,
     Dimensions,
@@ -45,7 +45,8 @@ export default function CategoryScreen() {
     const { type } = useLocalSearchParams<{ type: string }>();
     const meta = CATEGORY_META[type || ''] || CATEGORY_META.general;
 
-    const [items, setItems] = useState<{ analysis: AnalysisResult; sourceUrl: string; createdAt: string }[]>([]);
+    const [items, setItems] = useState<{ id: string; analysis: AnalysisResult; sourceUrl: string; createdAt: string }[]>([]);
+    const [activeTab, setActiveTab] = useState<'to-watch' | 'watched'>('to-watch');
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
 
@@ -63,12 +64,13 @@ export default function CategoryScreen() {
                 return;
             }
 
-            const results: { analysis: AnalysisResult; sourceUrl: string; createdAt: string }[] = [];
+            const results: { id: string; analysis: AnalysisResult; sourceUrl: string; createdAt: string }[] = [];
             (data || []).forEach((entry: DbEntry) => {
                 if (entry.metadata?.analysis) {
                     const analysis = entry.metadata.analysis as AnalysisResult;
                     if (analysis.intent_type === type) {
                         results.push({
+                            id: entry.id,
                             analysis,
                             sourceUrl: entry.value,
                             createdAt: entry.created_at,
@@ -85,13 +87,55 @@ export default function CategoryScreen() {
         }
     }, [type]);
 
-    useEffect(() => {
-        fetchData();
-    }, [fetchData]);
+    useFocusEffect(
+        useCallback(() => {
+            fetchData();
+        }, [fetchData])
+    );
 
     const onRefresh = () => {
         setRefreshing(true);
         fetchData();
+    };
+
+    const handleToggleWatched = async (id: string, currentAnalysis: AnalysisResult) => {
+        try {
+            const anyAnalysis = currentAnalysis as any;
+            const currentIsWatched = anyAnalysis.user_state?.is_watched === true;
+            const nextState = !currentIsWatched;
+
+            // Get current entry to preserve other metadata
+            const { data: entry, error: fetchError } = await supabase
+                .from('shared_entries')
+                .select('metadata')
+                .eq('id', id)
+                .single();
+
+            if (fetchError) throw fetchError;
+
+            const updatedMetadata = {
+                ...(entry.metadata || {}),
+                analysis: {
+                    ...(entry.metadata.analysis || {}),
+                    user_state: {
+                        ...(entry.metadata.analysis?.user_state || {}),
+                        is_watched: nextState
+                    }
+                }
+            };
+
+            const { error: updateError } = await supabase
+                .from('shared_entries')
+                .update({ metadata: updatedMetadata })
+                .eq('id', id);
+
+            if (updateError) throw updateError;
+
+            // Re-fetch to update UI
+            fetchData();
+        } catch (err) {
+            console.error('Toggle watched error in category:', err);
+        }
     };
 
     const renderItem = ({ item }: { item: any }) => {
@@ -107,7 +151,11 @@ export default function CategoryScreen() {
                     style={styles.productCard}
                     onPress={() => router.push({
                         pathname: '/detail',
-                        params: { analysis: JSON.stringify(item.analysis), sourceUrl: item.sourceUrl }
+                        params: {
+                            id: item.id,
+                            analysis: JSON.stringify(item.analysis),
+                            sourceUrl: item.sourceUrl
+                        }
                     })}
                     activeOpacity={0.8}
                 >
@@ -139,12 +187,23 @@ export default function CategoryScreen() {
 
         return (
             <CompactCard
+                id={item.id}
                 data={item.analysis}
                 sourceUrl={item.sourceUrl}
                 createdAt={item.createdAt}
+                onToggleWatched={() => handleToggleWatched(item.id, item.analysis)}
+                hideBadge={true}
             />
         );
     };
+
+    const filteredItems = useMemo(() => {
+        if (type !== 'watchlist') return items;
+        return items.filter(item => {
+            const isWatched = (item.analysis as any).user_state?.is_watched === true;
+            return activeTab === 'watched' ? isWatched : !isWatched;
+        });
+    }, [items, activeTab, type]);
 
     if (loading) {
         return (
@@ -153,6 +212,7 @@ export default function CategoryScreen() {
             </View>
         );
     }
+
 
     return (
         <View style={styles.container}>
@@ -172,10 +232,27 @@ export default function CategoryScreen() {
                 </View>
                 <View style={{ width: 40 }} />
             </View>
+            {/* Watchlist Tabs */}
+            {type === 'watchlist' && (
+                <View style={styles.tabContainer}>
+                    <TouchableOpacity
+                        style={[styles.tab, activeTab === 'to-watch' && styles.activeTab]}
+                        onPress={() => setActiveTab('to-watch')}
+                    >
+                        <Text style={[styles.tabText, activeTab === 'to-watch' && styles.activeTabText]}>To Watch</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.tab, activeTab === 'watched' && styles.activeTab]}
+                        onPress={() => setActiveTab('watched')}
+                    >
+                        <Text style={[styles.tabText, activeTab === 'watched' && styles.activeTabText]}>Watched</Text>
+                    </TouchableOpacity>
+                </View>
+            )}
 
-            {items.length > 0 ? (
+            {filteredItems.length > 0 ? (
                 <FlatList
-                    data={items}
+                    data={filteredItems}
                     keyExtractor={(_, index) => index.toString()}
                     renderItem={renderItem}
                     numColumns={isProductView ? 2 : 1}
@@ -207,6 +284,32 @@ export default function CategoryScreen() {
 }
 
 const styles = StyleSheet.create({
+    tabContainer: {
+        flexDirection: 'row',
+        paddingHorizontal: 20,
+        marginBottom: 16,
+        gap: 12,
+    },
+    tab: {
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        borderRadius: 20,
+        backgroundColor: '#fff',
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
+    },
+    activeTab: {
+        backgroundColor: '#7C4DFF',
+        borderColor: '#7C4DFF',
+    },
+    tabText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#6B7280',
+    },
+    activeTabText: {
+        color: '#fff',
+    },
     container: {
         flex: 1,
         backgroundColor: '#F8F9FB',

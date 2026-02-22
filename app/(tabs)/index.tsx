@@ -38,6 +38,7 @@ interface DbEntry {
 }
 
 interface AnalyzedEntry {
+  id: string;
   analysis: AnalysisResult;
   sourceUrl: string;
   createdAt: string;
@@ -107,7 +108,12 @@ export default function HomeScreen() {
   const hasAutotriggered = React.useRef(false);
   useEffect(() => {
     if (!loading && entries.length > 0 && !isAnalyzing && !hasAutotriggered.current) {
-      const pending = entries.filter(e => !e.is_processed || !e.metadata?.analysis);
+      const pending = entries.filter(e =>
+        !e.is_processed ||
+        !e.metadata?.analysis ||
+        e.metadata?.analysis?.intent_type === 'content_cluster' ||
+        e.metadata?.analysis?.intent_type === 'cluster'
+      );
       if (pending.length > 0) {
         hasAutotriggered.current = true;
         handleAnalyze();
@@ -116,7 +122,12 @@ export default function HomeScreen() {
   }, [loading, entries.length, isAnalyzing]);
 
   const handleAnalyze = async () => {
-    const unprocessed = entries.filter(e => !e.is_processed || !e.metadata?.analysis);
+    const unprocessed = entries.filter(e =>
+      !e.is_processed ||
+      !e.metadata?.analysis ||
+      e.metadata?.analysis?.intent_type === 'content_cluster' ||
+      e.metadata?.analysis?.intent_type === 'cluster'
+    );
     if (unprocessed.length === 0) {
       Alert.alert('All Done', 'All entries have already been analyzed!');
       return;
@@ -155,6 +166,7 @@ export default function HomeScreen() {
     return entries
       .filter(e => e.metadata?.analysis)
       .map(e => ({
+        id: e.id,
         analysis: e.metadata.analysis as AnalysisResult,
         sourceUrl: e.value,
         createdAt: e.created_at,
@@ -177,12 +189,17 @@ export default function HomeScreen() {
 
   const upcomingEvent = useMemo(() => {
     const now = new Date();
+    // Start of "today" (midnight)
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
     const events = analyzedEntries
       .filter(item => {
         if (item.analysis.intent_type !== 'event') return false;
         const dateStr = item.analysis.time_sensitive?.start_date || item.analysis.time_sensitive?.deadline;
         if (!dateStr) return false;
-        return new Date(dateStr) > now;
+
+        // Show if it's today or in the future
+        return new Date(dateStr) >= today;
       })
       .sort((a, b) => {
         const dA = a.analysis.time_sensitive?.start_date || a.analysis.time_sensitive?.deadline || '';
@@ -192,7 +209,12 @@ export default function HomeScreen() {
     return events[0] || null;
   }, [analyzedEntries]);
 
-  const unprocessedCount = entries.filter(e => !e.is_processed || !e.metadata?.analysis).length;
+  const unprocessedCount = entries.filter(e =>
+    !e.is_processed ||
+    !e.metadata?.analysis ||
+    e.metadata?.analysis?.intent_type === 'content_cluster' ||
+    e.metadata?.analysis?.intent_type === 'cluster'
+  ).length;
 
   // ── Helpers ──
 
@@ -303,6 +325,7 @@ export default function HomeScreen() {
               filteredEntries.map((item, idx) => (
                 <CompactCard
                   key={idx}
+                  id={item.id}
                   data={item.analysis}
                   sourceUrl={item.sourceUrl}
                   createdAt={item.createdAt}
