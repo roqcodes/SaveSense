@@ -14,6 +14,7 @@ SaveSense is a smart bookmarking and content organization app that uses AI to au
   - **Watchlist**: Entertainment metadata extraction.
 - **Bento-style UI**: A clean, modern dashboard for quick access to your categorized content.
 - **Cross-Platform**: Works on Android and iOS (built with Expo).
+- **Chrome Extension**: A dedicated browser extension to save pages directly from your desktop browser, synchronized with your mobile app.
 
 ## 🚀 Tech Stack
 
@@ -22,6 +23,7 @@ SaveSense is a smart bookmarking and content organization app that uses AI to au
 - **Styling**: React Native StyleSheet with a custom design system
 - **Icons**: Lucide (via IconSymbol) & Ionicons
 - **Navigation**: Expo Router (File-based routing)
+- **Extension**: Pure JavaScript/HTML/CSS (Manifest V3) with Supabase REST integration
 
 ## 🛠️ Getting Started
 
@@ -74,6 +76,16 @@ To build a fresh release APK for testing:
    ```
    The APK will be located at: `android/app/build/outputs/apk/release/app-release.apk`
 
+## 🧩 Browser Extension
+
+SaveSense includes a Chrome/Brave extension to sync bookmarks from your desktop.
+
+1.  Open **Chrome** or **Brave** and go to `chrome://extensions/`.
+2.  Enable **Developer mode** (toggle in the top right).
+3.  Click **Load unpacked**.
+4.  Select the `savesenseext` folder from this repository.
+5.  Click the extension icon, sign in with Google, and start saving!
+
 ## 📁 Project Structure
 
 - `app/`: Expo Router application logic (tabs, auth, screens).
@@ -82,6 +94,7 @@ To build a fresh release APK for testing:
 - `contexts/`: React Contexts (Auth, etc.).
 - `hooks/`: Custom React hooks.
 - `lib/`: API utilities, Supabase client, and scrapers.
+- `savesenseext/`: Chrome/Brave browser extension source code.
 - `supabase/`: Edge functions and database migrations.
 
 ## 📄 License
