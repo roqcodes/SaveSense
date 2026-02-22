@@ -84,6 +84,7 @@ export default function HomeScreen() {
       const { data, error } = await supabase
         .from('shared_entries')
         .select('*')
+        .eq('user_id', user?.id)
         .order('created_at', { ascending: false });
 
       if (error) {
@@ -100,8 +101,10 @@ export default function HomeScreen() {
   }, []);
 
   useEffect(() => {
-    fetchEntries();
-  }, [fetchEntries]);
+    if (user?.id) {
+      fetchEntries();
+    }
+  }, [fetchEntries, user?.id]);
 
   // ── Auto-analyze ──
 
@@ -145,7 +148,8 @@ export default function HomeScreen() {
         await supabase
           .from('shared_entries')
           .update({ is_processed: true, metadata: updatedMetadata })
-          .eq('id', entry.id);
+          .eq('id', entry.id)
+          .eq('user_id', user?.id);
       } catch (err) {
         console.error(`Error analyzing entry ${entry.id}:`, err);
       }
@@ -292,9 +296,12 @@ export default function HomeScreen() {
                 <Text style={styles.nameText}>{getDisplayName()}</Text>
               </View>
             </View>
-            <TouchableOpacity style={styles.logoutButton} onPress={handleSignOut}>
-              <Ionicons name="log-out-outline" size={20} color="#D93025" />
-            </TouchableOpacity>
+            <View style={styles.headerActions}>
+
+              <TouchableOpacity style={styles.logoutButton} onPress={handleSignOut}>
+                <Ionicons name="log-out-outline" size={20} color="#D93025" />
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
 
@@ -546,6 +553,16 @@ const styles = StyleSheet.create({
     padding: 9,
     borderRadius: 10,
     backgroundColor: '#FEE2E2',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  saveHeaderButton: {
+    padding: 8,
+    borderRadius: 10,
+    backgroundColor: '#E8F0FE',
   },
 
   // Search

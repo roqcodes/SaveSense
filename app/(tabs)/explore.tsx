@@ -46,6 +46,7 @@ export default function SavedScreen() {
       const { data, error } = await supabase
         .from('shared_entries')
         .select('*')
+        .eq('user_id', user?.id)
         .order('created_at', { ascending: false });
 
       if (error) {
@@ -63,8 +64,10 @@ export default function SavedScreen() {
   }, []);
 
   useEffect(() => {
-    fetchEntries();
-  }, [fetchEntries]);
+    if (user?.id) {
+      fetchEntries();
+    }
+  }, [fetchEntries, user?.id]);
 
   const openSwipeableRef = React.useRef<any>(null);
 
@@ -78,7 +81,8 @@ export default function SavedScreen() {
       const { error } = await supabase
         .from('shared_entries')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .eq('user_id', user?.id);
 
       if (error) {
         Alert.alert('Error', 'Failed to delete entry');
@@ -117,7 +121,10 @@ export default function SavedScreen() {
 
   const renderHeader = () => (
     <View style={styles.header}>
-      <Text style={styles.headerTitle}>Saved Content</Text>
+      <View style={styles.headerTopRow}>
+        <Text style={styles.headerTitle}>Saved Content</Text>
+
+      </View>
       <View style={styles.statsRow}>
         <View style={styles.statBadge}>
           <Text style={styles.statValue}>{analyzedEntries.length}</Text>
@@ -229,8 +236,17 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 20,
-    paddingTop: 68,
+    paddingTop: 56,
     paddingBottom: 24,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    width: '100%',
+  },
+  saveHeaderButton: {
+    padding: 4,
   },
   headerTitle: {
     fontSize: 32,

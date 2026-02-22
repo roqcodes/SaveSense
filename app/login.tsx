@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabase';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 // Ensure WebBrowser works correctly on web
 if (Platform.OS === 'web') {
@@ -100,6 +100,11 @@ export default function LoginScreen() {
 
     return (
         <View style={styles.container}>
+            <Image
+                source={require('@/assets/images/logo.png')}
+                style={styles.logo}
+                resizeMode="contain"
+            />
             <Text style={styles.title}>SaveSense</Text>
             <Text style={styles.subtitle}>Welcome back!</Text>
 
@@ -125,6 +130,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         backgroundColor: '#fff',
         padding: 20,
+    },
+    logo: {
+        width: 120,
+        height: 120,
+        marginBottom: 20,
     },
     title: {
         fontSize: 32,

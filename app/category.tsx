@@ -1,4 +1,5 @@
 import CompactCard from '@/components/cards/CompactCard';
+import { useAuth } from '@/contexts/auth-context';
 import { supabase } from '@/lib/supabase';
 import { AnalysisResult } from '@/types/analysis';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,6 +42,7 @@ const GRID_SPACING = 12;
 const GRID_ITEM_WIDTH = (SCREEN_WIDTH - (16 * 2) - GRID_SPACING) / 2;
 
 export default function CategoryScreen() {
+    const { user } = useAuth();
     const router = useRouter();
     const { type } = useLocalSearchParams<{ type: string }>();
     const meta = CATEGORY_META[type || ''] || CATEGORY_META.general;
@@ -57,6 +59,7 @@ export default function CategoryScreen() {
             const { data, error } = await supabase
                 .from('shared_entries')
                 .select('*')
+                .eq('user_id', user?.id)
                 .order('created_at', { ascending: false });
 
             if (error) {
@@ -89,8 +92,10 @@ export default function CategoryScreen() {
 
     useFocusEffect(
         useCallback(() => {
-            fetchData();
-        }, [fetchData])
+            if (user?.id) {
+                fetchData();
+            }
+        }, [fetchData, user?.id])
     );
 
     const onRefresh = () => {

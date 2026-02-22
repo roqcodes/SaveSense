@@ -1,3 +1,4 @@
+import { useAuth } from '@/contexts/auth-context';
 import { supabase } from '@/lib/supabase';
 import { AnalysisResult } from '@/types/analysis';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,6 +36,7 @@ const INTENT_LABELS: Record<string, string> = {
 };
 
 export default function DetailScreen() {
+    const { user } = useAuth();
     const router = useRouter();
     const { id, analysis: analysisParam, sourceUrl } = useLocalSearchParams<{
         id: string;
@@ -110,6 +112,7 @@ export default function DetailScreen() {
                 .from('shared_entries')
                 .select('metadata')
                 .eq('id', id)
+                .eq('user_id', user?.id)
                 .single();
 
             if (fetchError) throw fetchError;
@@ -128,7 +131,8 @@ export default function DetailScreen() {
             const { error: updateError } = await supabase
                 .from('shared_entries')
                 .update({ metadata: updatedMetadata })
-                .eq('id', id);
+                .eq('id', id)
+                .eq('user_id', user?.id);
 
             if (updateError) throw updateError;
 
@@ -278,7 +282,7 @@ export default function DetailScreen() {
                 )}
 
                 {/* ═══ ACTION BUTTONS ═══ */}
-                {(hasLocation || hasRegistration || data.intent_type === 'watchlist') && (
+                {(hasLocation || hasRegistration || data.intent_type === 'watchlist' || data.time_sensitive?.start_date) && (
                     <View style={styles.actionsContainer}>
                         {data.intent_type === 'watchlist' && (
                             <TouchableOpacity
@@ -348,6 +352,18 @@ export default function DetailScreen() {
                                 <View style={{ flex: 1 }}>
                                     <Text style={styles.actionBtnTitle}>Add to Calendar</Text>
                                     <Text style={styles.actionBtnSubtitle}>Save to Google Calendar</Text>
+                                </View>
+                                <Ionicons name="add-circle-outline" size={16} color="#9AA0A6" />
+                            </TouchableOpacity>
+                        )}
+                        {!isEvent && data.time_sensitive?.start_date && (
+                            <TouchableOpacity style={styles.actionBtn} onPress={addToCalendar}>
+                                <View style={[styles.actionIconCircle, { backgroundColor: '#FFF9C4' }]}>
+                                    <Ionicons name="calendar" size={18} color="#FBC02D" />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.actionBtnTitle}>Add to Calendar</Text>
+                                    <Text style={styles.actionBtnSubtitle}>Set a reminder</Text>
                                 </View>
                                 <Ionicons name="add-circle-outline" size={16} color="#9AA0A6" />
                             </TouchableOpacity>
