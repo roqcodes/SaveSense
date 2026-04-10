@@ -1,5 +1,7 @@
 
+// @ts-ignore
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+// @ts-ignore
 import { load } from "https://esm.sh/cheerio@1.0.0-rc.12";
 
 const corsHeaders = {
@@ -7,7 +9,9 @@ const corsHeaders = {
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// @ts-ignore
 const OPENROUTER_API_KEY = Deno.env.get('OPENROUTER_API_KEY');
+// @ts-ignore
 const TMDB_API_KEY = Deno.env.get('TMDB_API_KEY'); // optional, for movie validation
 
 // ─── Google Share Link Resolution ─────────────────────────────────────
@@ -176,7 +180,8 @@ async function validateWithTMDb(query: string): Promise<TMDbResult | null> {
 
 // ─── Main Handler ─────────────────────────────────────────────────────
 
-serve(async (req) => {
+// @ts-ignore
+serve(async (req: Request) => {
     if (req.method === 'OPTIONS') {
         return new Response('ok', { headers: corsHeaders });
     }
@@ -281,21 +286,64 @@ If it relates to a movie or TV show → classify as "watchlist".
         const ENT_DOMAINS = [
             'imdb.com', 'rottentomatoes.com', 'letterboxd.com', 'netflix.com',
             'disneyplus.com', 'hulu.com', 'primevideo.com', 'hbomax.com',
-            'youtube.com', 'youtu.be', 'vimeo.com', 'crunchyroll.com', 'fmovies',
-            'myanimelist.net'
+            'crunchyroll.com', 'fmovies', 'myanimelist.net'
+        ];
+
+        const GENERIC_VIDEO_DOMAINS = [
+            'youtube.com', 'youtu.be', 'vimeo.com'
         ];
 
         const isEntertainmentLink = typeof content === 'string' &&
             ENT_DOMAINS.some(domain => content.toLowerCase().includes(domain));
+            
+        const isGenericVideoLink = typeof content === 'string' &&
+            GENERIC_VIDEO_DOMAINS.some(domain => content.toLowerCase().includes(domain));
 
         if (!isGoogleShare && isEntertainmentLink && content_type === 'weburl') {
             console.log('[EntertainmentDetect] Possible movie/TV link detected:', content);
             movieContext = `
 [Entertainment Domain Hint]
-This link is from a known entertainment or video streaming platform.
-CLASSIFICATION: Heavily favor "watchlist" if this is a movie, show, trailer, or video.
+This link is from a known movie/TV streaming platform.
+CLASSIFICATION: Heavily favor "watchlist" for this content.
+`;
+        } else if (!isGoogleShare && isGenericVideoLink && content_type === 'weburl') {
+            console.log('[VideoPlatformDetect] YouTube/Vimeo link detected:', content);
+            movieContext = `
+[Video Platform Hint]
+This link is from a general video platform (like YouTube or Vimeo).
+DO NOT automatically classify this as "watchlist" just because it is a video!
+READ THE METADATA carefully:
+- If it is a recipe, restaurant review, cooking tutorial, or food tasting, classify it as "food".
+- If it is a travel vlog, destination guide, or hotel tour, classify it as "travel".
+- If it is reviewing a specific gadget or product you can buy, classify it as "product".
+- If it is an announcement for an upcoming live event or concert, classify it as "event".
+- ONLY classify it as "watchlist" if the video is an ACTUAL feature film, documentary, or official movie trailer.
+- If it is a coding tutorial, general news, music video, or standard vlog that does not fit the above, classify it heavily as "general".
 `;
         }
+        
+        // ── Specialized YouTube/Vimeo Metadata Extraction ──────────────────
+        if (isGenericVideoLink && content_type === 'weburl' && typeof content === 'string') {
+            const isYouTube = content.includes('youtube.com') || content.includes('youtu.be');
+            if (isYouTube) {
+                try {
+                    console.log('[YouTubeMetadata] Using OEmbed for:', content);
+                    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(content)}&format=json`;
+                    const res = await fetch(oembedUrl);
+                    if (res.ok) {
+                        const ytData = await res.json();
+                        if (ytData.title) {
+                            console.log('[YouTubeMetadata] Extracted title:', ytData.title);
+                            const ytContext = `[YouTube Video MetaData]\nTitle: ${ytData.title}\nAuthor: ${ytData.author_name}\nThumbnail: ${ytData.thumbnail_url}\n\n`;
+                            additionalContext = ytContext + (additionalContext || "");
+                        }
+                    }
+                } catch (e) {
+                    console.error('[YouTubeMetadata] OEmbed failed:', e);
+                }
+            }
+        }
+
         if (content_type === 'weburl' && typeof content === 'string' && content.startsWith('http') && !isGoogleShare) {
             try {
                 console.log(`Fetching content for URL: ${content}`);
@@ -311,6 +359,16 @@ CLASSIFICATION: Heavily favor "watchlist" if this is a movie, show, trailer, or 
                         const html = await res.text();
                         const $ = load(html);
 
+                        // Extract metadata for manually pasted links that lack OS share data
+                        const scrapedTitle = $('meta[property="og:title"]').attr('content') || $('title').text() || '';
+                        const scrapedDesc = $('meta[property="og:description"]').attr('content') || $('meta[name="description"]').attr('content') || '';
+                        const scrapedImage = $('meta[property="og:image"]').attr('content') || '';
+                        
+                        let metadataContext = '';
+                        if (scrapedTitle || scrapedDesc) {
+                            metadataContext = `[Scraped Web Meta Data]\nTitle: ${scrapedTitle}\nDescription: ${scrapedDesc}\nImage URL: ${scrapedImage}\n\n`;
+                        }
+
                         // Remove scripts, styles, and other noise
                         $('script, style, nav, footer, header, iframe, noscript').remove();
 
@@ -318,7 +376,7 @@ CLASSIFICATION: Heavily favor "watchlist" if this is a movie, show, trailer, or 
                         const bodyText = $('body').text().replace(/\s\s+/g, ' ').trim();
 
                         // Truncate to reasonable length to avoid token limits (approx 10k chars)
-                        additionalContext = bodyText.slice(0, 10000);
+                        additionalContext = metadataContext + bodyText.slice(0, 10000);
                         console.log("Successfully scraped content, length:", additionalContext.length);
                     }
                 } else {
@@ -331,10 +389,9 @@ CLASSIFICATION: Heavily favor "watchlist" if this is a movie, show, trailer, or 
         }
 
         const ENT_KEYWORDS = [
-            'movie', 'film', 'cinema', 'trailer', 'episode', 'series', 'season',
-            'tv show', 'netflix', 'documentary', 'animation', 'anime', 'sitcom',
-            'official video', 'teaser', 'cast', 'rating', 'review', 'watch now',
-            'streaming', 'theatre', 'premiere'
+            'movie', 'film', 'cinema', 'official trailer', 'episode', 'series', 'season',
+            'tv show', 'netflix', 'documentary', 'anime', 'sitcom',
+            'official teaser', 'cast', 'theatre', 'premiere'
         ];
 
         const hasEntKeyword = typeof content === 'string' &&
@@ -506,7 +563,8 @@ Rules:
 
         const EXCLUDE_KEYWORDS = [
             'interview', 'talk show', 'podcast', 'promotion', 'press tour', 'behind the scene',
-            'red carpet', 'actor reaction', 'cast reaction', 'news'
+            'red carpet', 'actor reaction', 'cast reaction', 'news', 'vlog', 'tutorial', 
+            'review', 'how to', 'gameplay', 'music video', 'unboxing', 'live stream'
         ];
 
         const titleStr = String(analysisResult.title || "").toLowerCase();

@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { AnalysisResult } from '@/types/analysis';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +21,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const BENTO_ITEM_SIZE = (SCREEN_WIDTH - 40 - 20) / 3; // pad 20*2, gap 10*2
@@ -77,6 +79,7 @@ export default function HomeScreen() {
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [searchQuery, setSearchQuery] = useState('');
 
+
   // ── Data fetching ──
 
   const fetchEntries = useCallback(async () => {
@@ -105,6 +108,15 @@ export default function HomeScreen() {
       fetchEntries();
     }
   }, [fetchEntries, user?.id]);
+
+  // Re-fetch when the tab regains focus (e.g. after adding a link)
+  useFocusEffect(
+    useCallback(() => {
+      if (user?.id && !loading) {
+        fetchEntries();
+      }
+    }, [user?.id, loading])
+  );
 
   // ── Auto-analyze ──
 
@@ -237,6 +249,7 @@ export default function HomeScreen() {
     await supabase.auth.signOut();
   };
 
+
   const getCountdown = (dateStr: string) => {
     const now = new Date();
     const target = new Date(dateStr);
@@ -301,12 +314,9 @@ export default function HomeScreen() {
                 <Text style={styles.nameText}>{getDisplayName()}</Text>
               </View>
             </View>
-            <View style={styles.headerActions}>
-
-              <TouchableOpacity style={styles.logoutButton} onPress={handleSignOut}>
-                <Ionicons name="log-out-outline" size={20} color="#D93025" />
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity style={styles.logoutButton} onPress={handleSignOut}>
+              <Ionicons name="log-out-outline" size={20} color="#D93025" />
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -489,6 +499,7 @@ export default function HomeScreen() {
           </>
         )}
       </ScrollView>
+
     </View>
   );
 }
@@ -559,16 +570,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#FEE2E2',
   },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  saveHeaderButton: {
-    padding: 8,
-    borderRadius: 10,
-    backgroundColor: '#E8F0FE',
-  },
+
 
   // Search
   searchContainer: {
