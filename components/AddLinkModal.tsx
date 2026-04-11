@@ -145,6 +145,21 @@ export default function AddLinkModal({ visible, onClose, onSuccess }: AddLinkMod
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
+      // Check for existing entry
+      const { data: existing, error: existingError } = await supabase
+        .from('shared_entries')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('value', currentLink)
+        .maybeSingle();
+
+      if (existingError) throw existingError;
+
+      if (existing) {
+        setError('This link is already saved');
+        return;
+      }
+
       const { error: insertError } = await supabase.from('shared_entries').insert({
         user_id: user.id,
         value: currentLink,

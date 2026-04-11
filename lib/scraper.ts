@@ -87,7 +87,7 @@ export const fetchRedditMetadata = async (url: string) => {
 
 export const fetchUrlMetadata = async (url: string) => {
     try {
-        console.log('[Scraper] Scrambling generic metadata for:', url.substring(0, 50));
+        console.log('[Scraper] Scraping generic metadata for:', url.substring(0, 50));
 
         // Add a timeout to prevent hanging
         const controller = new AbortController();

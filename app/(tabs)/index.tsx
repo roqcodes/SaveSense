@@ -145,9 +145,8 @@ export default function HomeScreen() {
       if (user?.id && !loading) {
         fetchEntries();
       }
-    }, [user?.id, loading])
+    }, [user?.id, loading, fetchEntries])
   );
-
   // ── Auto-analyze ──
 
   const attemptedIds = React.useRef<Set<string>>(new Set());
@@ -156,16 +155,16 @@ export default function HomeScreen() {
     if (!loading && entries.length > 0 && !isAnalyzing) {
       const pending = entries.filter(e =>
         (!e.is_processed ||
-        !e.metadata?.analysis ||
-        e.metadata?.analysis?.intent_type === 'content_cluster' ||
-        e.metadata?.analysis?.intent_type === 'cluster') &&
+          !e.metadata?.analysis ||
+          e.metadata?.analysis?.intent_type === 'content_cluster' ||
+          e.metadata?.analysis?.intent_type === 'cluster') &&
         !attemptedIds.current.has(e.id)
       );
       if (pending.length > 0) {
         handleAnalyze(pending, false);
       }
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, entries, isAnalyzing]);
 
   const handleAnalyze = async (pendingItems?: DbEntry[], isManual = true) => {
@@ -175,7 +174,7 @@ export default function HomeScreen() {
       e.metadata?.analysis?.intent_type === 'content_cluster' ||
       e.metadata?.analysis?.intent_type === 'cluster'
     );
-    
+
     // Filter out already attempted IDs if this is an automatic trigger
     const unprocessed = isManual ? rawUnprocessed : rawUnprocessed.filter(e => !attemptedIds.current.has(e.id));
 
@@ -203,10 +202,10 @@ export default function HomeScreen() {
         console.error(`Error analyzing entry ${entry.id}:`, err);
         // Auto-resolve failed queries to prevent them from getting stuck in a ghost-queue
         const fallbackAnalysis = {
-           intent_type: 'general',
-           title: entry.metadata?.title || 'Saved Link',
-           summary: 'Analysis failed. The link was saved but AI categorization could not complete.',
-           tags: ['uncategorized']
+          intent_type: 'general',
+          title: entry.metadata?.title || 'Saved Link',
+          summary: 'Analysis failed. The link was saved but AI categorization could not complete.',
+          tags: ['uncategorized']
         };
         const updatedMetadata = { ...(entry.metadata || {}), analysis: fallbackAnalysis };
         await supabase
@@ -442,21 +441,21 @@ export default function HomeScreen() {
             {/* ─── AI Analysis Banner ─── */}
             {isAnalyzing && (
               <Animated.View style={[styles.aiBannerContainer, animatedGlowStyle]}>
-                 <View style={styles.aiBannerContent}>
-                    <Ionicons name="sparkles" size={20} color="#7C4DFF" style={styles.aiBannerIcon} />
-                    <View style={styles.aiBannerTextCol}>
-                      <Text style={styles.aiBannerTitle}>
-                        Smart Analysis in Progress
-                      </Text>
-                      <Text style={styles.aiBannerSubtitle}>
-                        Categorizing {progress.current} of {progress.total} link{progress.total !== 1 ? 's' : ''}...
-                      </Text>
-                    </View>
-                    <ActivityIndicator size="small" color="#7C4DFF" />
-                 </View>
-                 <View style={styles.aiProgressBarBg}>
-                   <View style={[styles.aiProgressBarFill, { width: `${(progress.current / progress.total) * 100}%` }]} />
-                 </View>
+                <View style={styles.aiBannerContent}>
+                  <Ionicons name="sparkles" size={20} color="#7C4DFF" style={styles.aiBannerIcon} />
+                  <View style={styles.aiBannerTextCol}>
+                    <Text style={styles.aiBannerTitle}>
+                      Smart Analysis in Progress
+                    </Text>
+                    <Text style={styles.aiBannerSubtitle}>
+                      Categorizing {progress.current} of {progress.total} link{progress.total !== 1 ? 's' : ''}...
+                    </Text>
+                  </View>
+                  <ActivityIndicator size="small" color="#7C4DFF" />
+                </View>
+                <View style={styles.aiProgressBarBg}>
+                  <View style={[styles.aiProgressBarFill, { width: `${(progress.current / progress.total) * 100}%` }]} />
+                </View>
               </Animated.View>
             )}
 
