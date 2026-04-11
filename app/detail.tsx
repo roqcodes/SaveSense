@@ -7,7 +7,6 @@ import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
-    Image,
     Linking,
     Platform,
     ScrollView,
@@ -16,6 +15,7 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import { Image } from 'expo-image';
 
 const INTENT_COLORS: Record<string, string> = {
     product: '#1A73E8',
@@ -211,10 +211,10 @@ export default function DetailScreen() {
     };
 
     // ── Derived flags ──
-    const hasLocation = !!(data.location?.venue_name || data.location?.address);
-    const hasRegistration = !!(data as any).registration_url;
     const isEvent = data.intent_type === 'event';
-    const hasDeadline = !!deadlineStr;
+    const hasLocation = !!(data.location?.venue_name || data.location?.address);
+    const hasRegistration = isEvent && !!(data as any).registration_url;
+    const hasDeadline = isEvent && !!deadlineStr;
 
     return (
         <View style={styles.container}>
@@ -233,7 +233,7 @@ export default function DetailScreen() {
             >
                 {/* Hero Image */}
                 {imageUrl ? (
-                    <Image source={{ uri: imageUrl }} style={styles.heroImage} resizeMode="cover" />
+                    <Image source={imageUrl} style={styles.heroImage} contentFit="cover" transition={300} />
                 ) : (
                     <View style={[styles.heroImage, styles.heroPlaceholder]}>
                         <Ionicons name="image-outline" size={48} color="#D1D5DB" />
@@ -356,18 +356,6 @@ export default function DetailScreen() {
                                 <Ionicons name="add-circle-outline" size={16} color="#9AA0A6" />
                             </TouchableOpacity>
                         )}
-                        {!isEvent && data.time_sensitive?.start_date && (
-                            <TouchableOpacity style={styles.actionBtn} onPress={addToCalendar}>
-                                <View style={[styles.actionIconCircle, { backgroundColor: '#FFF9C4' }]}>
-                                    <Ionicons name="calendar" size={18} color="#FBC02D" />
-                                </View>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={styles.actionBtnTitle}>Add to Calendar</Text>
-                                    <Text style={styles.actionBtnSubtitle}>Set a reminder</Text>
-                                </View>
-                                <Ionicons name="add-circle-outline" size={16} color="#9AA0A6" />
-                            </TouchableOpacity>
-                        )}
                     </View>
                 )}
 
@@ -383,7 +371,7 @@ export default function DetailScreen() {
                 )}
 
                 {/* Schedule (Event Details) */}
-                {data.time_sensitive?.is_time_sensitive && (
+                {isEvent && data.time_sensitive?.is_time_sensitive && (
                     <View style={styles.section}>
                         <Text style={styles.sectionTitle}>
                             <Ionicons name="time-outline" size={16} color="#1A1A2E" /> Schedule

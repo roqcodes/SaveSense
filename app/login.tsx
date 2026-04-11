@@ -2,7 +2,13 @@ import { supabase } from '@/lib/supabase';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, ImageBackground, Platform, StyleSheet, Text, TouchableOpacity, View, Dimensions } from 'react-native';
+import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 // Ensure WebBrowser works correctly on web
 if (Platform.OS === 'web') {
@@ -11,6 +17,7 @@ if (Platform.OS === 'web') {
 
 export default function LoginScreen() {
     const [loading, setLoading] = useState(false);
+    const insets = useSafeAreaInsets();
 
     const handleGoogleLogin = async () => {
         setLoading(true);
@@ -30,8 +37,7 @@ export default function LoginScreen() {
             if (error) throw error;
 
             if (data?.url) {
-                // Setup a listener for deep links as a fallback/primary way to catch the result
-                // because sometimes openAuthSessionAsync doesn't return the url on Android
+                // Setup a listener for deep links
                 let authUrl = '';
 
                 const handleUrl = (event: { url: string }) => {
@@ -52,10 +58,9 @@ export default function LoginScreen() {
                 if (finalUrl) {
                     console.log('Processing Auth URL:', finalUrl);
 
-                    // Helper to extract params from URL (query or hash)
+                    // Helper to extract params from URL
                     const extractParams = (url: string) => {
                         const params: Record<string, string> = {};
-                        // Check for hash parameters first (common in implicit flow)
                         const hashPart = url.split('#')[1];
                         if (hashPart) {
                             hashPart.split('&').forEach(part => {
@@ -64,7 +69,6 @@ export default function LoginScreen() {
                             });
                         }
 
-                        // Also check query parameters as fallback
                         const queryPart = url.split('?')[1]?.split('#')[0];
                         if (queryPart) {
                             queryPart.split('&').forEach(part => {
@@ -86,8 +90,6 @@ export default function LoginScreen() {
                     } else {
                         console.log('No tokens found in URL:', finalUrl);
                     }
-                } else {
-                    console.log('Auth Session finished but no URL captured. Result type:', result.type);
                 }
             }
         } catch (error) {
@@ -100,25 +102,60 @@ export default function LoginScreen() {
 
     return (
         <View style={styles.container}>
-            <Image
-                source={require('@/assets/images/logo.png')}
-                style={styles.logo}
-                resizeMode="contain"
-            />
-            <Text style={styles.title}>SaveSense</Text>
-            <Text style={styles.subtitle}>Welcome back!</Text>
-
-            <TouchableOpacity
-                style={styles.googleButton}
-                onPress={handleGoogleLogin}
-                disabled={loading}
+            <ImageBackground
+                source={require('@/assets/images/background.png')}
+                style={styles.backgroundImage}
             >
-                {loading ? (
-                    <ActivityIndicator color="#fff" />
-                ) : (
-                    <Text style={styles.buttonText}>Sign in with Google</Text>
-                )}
-            </TouchableOpacity>
+                <LinearGradient
+                    colors={['rgba(26, 26, 46, 0.4)', 'rgba(26, 26, 46, 0.8)']}
+                    style={styles.gradient}
+                >
+                    <View style={[styles.content, { paddingTop: insets.top, paddingBottom: insets.bottom + 40 }]}>
+                        <View style={styles.header}>
+                            <View style={styles.logoContainer}>
+                                <BlurView intensity={20} tint="light" style={styles.logoBlur}>
+                                    <Image
+                                        source={require('@/assets/images/logo.png')}
+                                        style={styles.logo}
+                                        resizeMode="contain"
+                                    />
+                                </BlurView>
+                            </View>
+                            <Text style={styles.title}>SaveSense</Text>
+                            <Text style={styles.subtitle}>Your Intelligent Digital Second Brain</Text>
+                        </View>
+
+                        <View style={styles.bottomSection}>
+                            <TouchableOpacity
+                                style={styles.googleButtonWrapper}
+                                onPress={handleGoogleLogin}
+                                disabled={loading}
+                                activeOpacity={0.8}
+                            >
+                                <BlurView intensity={30} tint="light" style={styles.googleButtonBlur}>
+                                    {loading ? (
+                                        <ActivityIndicator color="#FFFFFF" />
+                                    ) : (
+                                        <View style={styles.buttonInner}>
+                                            <View style={styles.googleIconContainer}>
+                                                <Ionicons name="logo-google" size={20} color="#1A1A1A" />
+                                            </View>
+                                            <Text style={styles.buttonText}>Continue with Google</Text>
+                                        </View>
+                                    )}
+                                </BlurView>
+                            </TouchableOpacity>
+                            
+                            <Text style={styles.footerText}>
+                                By continuing, you agree to our{' '}
+                                <Text style={styles.linkText} onPress={() => Linking.openURL('https://roqcodes.in/savesense/terms-conditions')}>Terms</Text>
+                                {' '}and{' '}
+                                <Text style={styles.linkText} onPress={() => Linking.openURL('https://roqcodes.in/savesense/privacy-policy')}>Privacy Policy</Text>
+                            </Text>
+                        </View>
+                    </View>
+                </LinearGradient>
+            </ImageBackground>
         </View>
     );
 }
@@ -126,38 +163,119 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        justifyContent: 'center',
+        backgroundColor: '#1A1A2E',
+    },
+    backgroundImage: {
+        flex: 1,
+        width: SCREEN_WIDTH,
+        height: SCREEN_HEIGHT,
+    },
+    gradient: {
+        flex: 1,
+    },
+    content: {
+        flex: 1,
+        paddingHorizontal: 30,
+        justifyContent: 'space-between',
         alignItems: 'center',
-        backgroundColor: '#fff',
+    },
+    header: {
+        alignItems: 'center',
+        marginTop: 80,
+    },
+    logoContainer: {
+        borderRadius: 30,
+        overflow: 'hidden',
+        marginBottom: 24,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.3,
+        shadowRadius: 20,
+        elevation: 10,
+    },
+    logoBlur: {
         padding: 20,
+        borderRadius: 30,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.2)',
     },
     logo: {
-        width: 120,
-        height: 120,
-        marginBottom: 20,
+        width: 80,
+        height: 80,
     },
     title: {
-        fontSize: 32,
-        fontWeight: 'bold',
-        marginBottom: 10,
-        color: '#333',
+        fontSize: 42,
+        fontWeight: '300',
+        color: '#FFFFFF',
+        letterSpacing: 1,
+        marginBottom: 8,
     },
     subtitle: {
-        fontSize: 18,
-        color: '#666',
-        marginBottom: 40,
+        fontSize: 16,
+        color: 'rgba(255, 255, 255, 0.7)',
+        textAlign: 'center',
+        fontWeight: '400',
+        letterSpacing: 0.5,
     },
-    googleButton: {
-        backgroundColor: '#4285F4',
-        paddingVertical: 14,
-        paddingHorizontal: 24,
-        borderRadius: 8,
+    bottomSection: {
         width: '100%',
         alignItems: 'center',
     },
+    googleButtonWrapper: {
+        width: '100%',
+        borderRadius: 28,
+        marginBottom: 20,
+        // Remove shadow from wrapper if it causes clipping issues with BlurView
+        // or ensure it's handled by a container
+    },
+    googleButtonBlur: {
+        width: '100%',
+        paddingVertical: 16,
+        paddingHorizontal: 24,
+        borderRadius: 28,
+        borderWidth: 1.5,
+        borderColor: 'rgba(255, 255, 255, 0.4)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden', // Essential for BlurView radius on some platforms
+        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    },
+    buttonInner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    googleIconContainer: {
+        marginRight: 12,
+        backgroundColor: '#FFFFFF',
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+    },
     buttonText: {
-        color: '#fff',
+        color: '#FFFFFF', // Changed to white for better contrast on glass
         fontSize: 16,
         fontWeight: '600',
+        letterSpacing: 0.5,
+    },
+    footerText: {
+        fontSize: 12,
+        color: 'rgba(255, 255, 255, 0.4)',
+        textAlign: 'center',
+        paddingHorizontal: 20,
+        fontWeight: '300',
+        lineHeight: 18,
+    },
+    linkText: {
+        color: 'rgba(255, 255, 255, 0.8)',
+        textDecorationLine: 'underline',
     },
 });
+
+

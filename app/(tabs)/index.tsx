@@ -1,17 +1,19 @@
 import CompactCard from '@/components/cards/CompactCard';
-import SlideshowCarousel from '@/components/SlideshowCarousel';
+import HeroCarousel from '@/components/HeroCarousel';
 import { useAuth } from '@/contexts/auth-context';
 import { analyzeContent } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { AnalysisResult } from '@/types/analysis';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  DeviceEventEmitter,
   Dimensions,
-  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -20,6 +22,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
+
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const BENTO_ITEM_SIZE = (SCREEN_WIDTH - 40 - 20) / 3; // pad 20*2, gap 10*2
@@ -69,6 +75,7 @@ const INTENT_COLORS: Record<string, string> = {
 export default function HomeScreen() {
   const { user } = useAuth();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const [entries, setEntries] = useState<DbEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -109,6 +116,15 @@ export default function HomeScreen() {
   // ── Auto-analyze ──
 
   const hasAutotriggered = React.useRef(false);
+
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('onNewShareSaved', () => {
+      hasAutotriggered.current = false;
+      fetchEntries();
+    });
+    return () => sub.remove();
+  }, [fetchEntries]);
+
   useEffect(() => {
     if (!loading && entries.length > 0 && !isAnalyzing && !hasAutotriggered.current) {
       const pending = entries.filter(e =>
@@ -278,44 +294,16 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#4285F4']} />
-        }
-        contentContainerStyle={styles.scrollContent}
+      <BlurView
+        intensity={90}
+        tint="light"
+        style={[styles.searchHeader, { paddingTop: insets.top }]}
       >
-        {/* ─── Header ─── */}
-        <View style={styles.header}>
-          <View style={styles.profileRow}>
-            <View style={styles.profileInfo}>
-              {getAvatarUrl() ? (
-                <Image source={{ uri: getAvatarUrl()! }} style={styles.avatar} />
-              ) : (
-                <View style={[styles.avatar, styles.avatarPlaceholder]}>
-                  <Ionicons name="person" size={20} color="#fff" />
-                </View>
-              )}
-              <View style={styles.greetingContainer}>
-                <Text style={styles.greetingText}>Welcome back</Text>
-                <Text style={styles.nameText}>{getDisplayName()}</Text>
-              </View>
-            </View>
-            <View style={styles.headerActions}>
-
-              <TouchableOpacity style={styles.logoutButton} onPress={handleSignOut}>
-                <Ionicons name="log-out-outline" size={20} color="#D93025" />
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-
-        {/* ─── Search Bar ─── */}
         <View style={styles.searchContainer}>
-          <Ionicons name="search-outline" size={18} color="#9AA0A6" />
+          <Ionicons name="search-outline" size={20} color="#1A1A2E" />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search by tags, topics..."
+            placeholder="Search resources, events..."
             placeholderTextColor="#9AA0A6"
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -326,169 +314,232 @@ export default function HomeScreen() {
             </TouchableOpacity>
           )}
         </View>
+      </BlurView>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={['#4285F4']}
+            progressViewOffset={20}
+          />
+        }
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 100 }]}
+      >
+        <View style={[styles.heroWrapper, { paddingTop: insets.top + 70 }]}>
+          <View style={styles.heroBackground}>
+            <Image
+              source={require('@/assets/images/background.png')}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              transition={300}
+            />
+            {/* Logout button removed per request */}
 
-        {/* ─── Search Results Mode ─── */}
-        {searchQuery.trim().length > 0 ? (
-          <View style={styles.sectionContainer}>
-            <Text style={styles.sectionTitle}>
-              Search Results ({filteredEntries.length})
-            </Text>
-            {filteredEntries.length > 0 ? (
-              filteredEntries.map((item, idx) => (
-                <CompactCard
-                  key={idx}
-                  id={item.id}
-                  data={item.analysis}
-                  sourceUrl={item.sourceUrl}
-                  createdAt={item.createdAt}
-                />
-              ))
-            ) : (
-              <View style={styles.noResultsContainer}>
-                <Ionicons name="search" size={32} color="#D1D5DB" />
-                <Text style={styles.noResultsText}>No results for "{searchQuery}"</Text>
-              </View>
-            )}
+            <Text style={styles.welcomeSub}>Welcome Back</Text>
+            <Text style={styles.welcomeName}>{getDisplayName()}</Text>
+
+            <TouchableOpacity style={styles.analyseBarWrapper} onPress={handleAnalyze} disabled={isAnalyzing || unprocessedCount === 0}>
+              <BlurView intensity={20} tint="systemMaterialLight" style={styles.analyseBar}>
+                <View style={styles.analyseBadge}>
+                  {isAnalyzing ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Text style={styles.analyseBadgeText}>{unprocessedCount}</Text>
+                  )}
+                </View>
+                <Text style={styles.analyseText}>
+                  {isAnalyzing ? 'Analyzing...' : `${unprocessedCount} New saves`}
+                </Text>
+                {!isAnalyzing && (
+                  <View style={styles.analyseActionBtnWrapper}>
+                    <BlurView intensity={30} tint="light" style={styles.analyseActionBtnBlur}>
+                      <Text style={styles.analyseActionBtnText}>Analyse Now</Text>
+                    </BlurView>
+                  </View>
+                )}
+              </BlurView>
+            </TouchableOpacity>
+
+            <HeroCarousel items={recentItems} />
           </View>
-        ) : (
-          <>
-            {/* ─── Bento Categories ─── */}
-            <View style={styles.bentoGrid}>
-              {BENTO_CATEGORIES.map(cat => {
-                const count = analyzedEntries.filter(
-                  e => e.analysis.intent_type === cat.id
-                ).length;
-                return (
-                  <TouchableOpacity
-                    key={cat.id}
-                    style={[styles.bentoItem, { backgroundColor: cat.color }]}
-                    onPress={() => router.push({ pathname: '/category', params: { type: cat.id } })}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons name={cat.icon as any} size={26} color={cat.accent} />
-                    <Text style={[styles.bentoLabel, { color: cat.accent }]}>{cat.label}</Text>
-                    {count > 0 && (
-                      <View style={[styles.bentoBadge, { backgroundColor: cat.accent + '20' }]}>
-                        <Text style={[styles.bentoBadgeText, { color: cat.accent }]}>{count}</Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+        </View>
 
-            {/* ─── Analyze Button ─── */}
-            {unprocessedCount > 0 && !isAnalyzing && (
-              <TouchableOpacity style={styles.analyzeButton} onPress={handleAnalyze}>
-                <Ionicons name="sparkles" size={18} color="#fff" />
-                <Text style={styles.analyzeButtonText}>
-                  Analyze {unprocessedCount} New {unprocessedCount === 1 ? 'Entry' : 'Entries'}
-                </Text>
-              </TouchableOpacity>
-            )}
-
-            {isAnalyzing && (
-              <View style={styles.progressContainer}>
-                <ActivityIndicator size="small" color="#4285F4" />
-                <Text style={styles.progressText}>
-                  Analyzing {progress.current}/{progress.total}...
-                </Text>
-                <View style={styles.progressBar}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      { width: `${(progress.current / progress.total) * 100}%` },
-                    ]}
+        {/* ─── Bento Categories ─── */}
+        <View style={styles.bentoGrid}>
+          {BENTO_CATEGORIES.map(cat => {
+            const count = analyzedEntries.filter(
+              e => e.analysis.intent_type === cat.id
+            ).length;
+            return (
+              <TouchableOpacity
+                key={cat.id}
+                style={styles.bentoItem}
+                onPress={() => router.push({ pathname: '/category', params: { type: cat.id } })}
+                activeOpacity={0.7}
+              >
+                <View style={styles.bentoItemInner}>
+                  <LinearGradient
+                    colors={[cat.color, '#FFFFFF']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
                   />
+                  <View style={[styles.bentoIconWrapper, { backgroundColor: 'rgba(255,255,255,0.8)' }]}>
+                    <Ionicons name={cat.icon as any} size={24} color={cat.accent} />
+                  </View>
+                  <Text style={styles.bentoLabel}>{cat.label}</Text>
+                </View>
+                {count > 0 && (
+                  <View style={styles.bentoBadge}>
+                    <Text style={styles.bentoBadgeText}>{count}</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {isAnalyzing && (
+          <View style={styles.progressContainer}>
+            <ActivityIndicator size="small" color="#4285F4" />
+            <Text style={styles.progressText}>
+              Analyzing {progress.current}/{progress.total}...
+            </Text>
+            <View style={styles.progressBar}>
+              <View
+                style={[
+                  styles.progressFill,
+                  { width: `${(progress.current / progress.total) * 100}%` },
+                ]}
+              />
+            </View>
+          </View>
+        )}
+
+        {/* ─── Upcoming Event Highlight ─── */}
+        {upcomingEvent && (
+          <View style={styles.sectionContainer}>
+            <Text style={styles.sectionTitle}>Upcoming</Text>
+            <TouchableOpacity
+              style={styles.eventCard}
+              activeOpacity={0.7}
+              onPress={() =>
+                router.push({
+                  pathname: '/detail',
+                  params: {
+                    analysis: JSON.stringify(upcomingEvent.analysis),
+                    sourceUrl: upcomingEvent.sourceUrl,
+                  },
+                })
+              }
+            >
+              <View style={styles.eventCardTop}>
+                <Text style={styles.eventTitle} numberOfLines={1}>
+                  {upcomingEvent.analysis.title}
+                </Text>
+                <View style={styles.eventInfoCol}>
+                  {upcomingEvent.analysis.time_sensitive?.start_date && (
+                    <Text style={styles.eventDate}>
+                      <Ionicons name="calendar-outline" size={12} color="#6B7280" />{' '}
+                      {formatShortDate(upcomingEvent.analysis.time_sensitive.start_date || '')}
+                    </Text>
+                  )}
+                  {upcomingEvent.analysis.location?.venue_name && (
+                    <View style={styles.eventLocationRow}>
+                      <Ionicons name="location-outline" size={12} color="#6B7280" />
+                      <Text style={styles.eventLocationText} numberOfLines={1}>
+                        {upcomingEvent.analysis.location.venue_name}
+                      </Text>
+                    </View>
+                  )}
                 </View>
               </View>
-            )}
 
-            {/* ─── Recently Added Slideshow ─── */}
-            {recentItems.length > 0 && (
-              <View style={styles.sectionContainer}>
-                <Text style={styles.sectionTitle}>Recently Added</Text>
-                <SlideshowCarousel items={recentItems} />
-              </View>
-            )}
-
-            {/* ─── Upcoming Event Highlight ─── */}
-            {upcomingEvent && (
-              <View style={styles.sectionContainer}>
-                <Text style={styles.sectionTitle}>Upcoming</Text>
-                <TouchableOpacity
-                  style={styles.eventCard}
-                  activeOpacity={0.7}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/detail',
-                      params: {
-                        analysis: JSON.stringify(upcomingEvent.analysis),
-                        sourceUrl: upcomingEvent.sourceUrl,
-                      },
-                    })
-                  }
-                >
-                  <View style={styles.eventCardTop}>
-                    <Text style={styles.eventTitle} numberOfLines={1}>
-                      {upcomingEvent.analysis.title}
+              <View style={styles.eventCardBottom}>
+                {(upcomingEvent.analysis.time_sensitive?.start_date ||
+                  upcomingEvent.analysis.time_sensitive?.deadline) ? (
+                  <View style={styles.countdownBadge}>
+                    <Ionicons name="time-outline" size={12} color="#D93025" />
+                    <Text style={styles.countdownText}>
+                      {getCountdown(
+                        upcomingEvent.analysis.time_sensitive.start_date ||
+                        upcomingEvent.analysis.time_sensitive.deadline || ''
+                      )}
                     </Text>
-                    <View style={styles.eventInfoCol}>
-                      {upcomingEvent.analysis.time_sensitive?.start_date && (
-                        <Text style={styles.eventDate}>
-                          <Ionicons name="calendar-outline" size={12} color="#6B7280" />{' '}
-                          {formatShortDate(upcomingEvent.analysis.time_sensitive.start_date)}
-                        </Text>
-                      )}
-                      {upcomingEvent.analysis.location?.venue_name && (
-                        <View style={styles.eventLocationRow}>
-                          <Ionicons name="location-outline" size={12} color="#6B7280" />
-                          <Text style={styles.eventLocationText} numberOfLines={1}>
-                            {upcomingEvent.analysis.location.venue_name}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
                   </View>
+                ) : null}
 
-                  <View style={styles.eventCardBottom}>
-                    {(upcomingEvent.analysis.time_sensitive?.start_date ||
-                      upcomingEvent.analysis.time_sensitive?.deadline) ? (
-                      <View style={styles.countdownBadge}>
-                        <Ionicons name="time-outline" size={12} color="#D93025" />
-                        <Text style={styles.countdownText}>
-                          {getCountdown(
-                            upcomingEvent.analysis.time_sensitive.start_date ||
-                            upcomingEvent.analysis.time_sensitive.deadline!
-                          )}
-                        </Text>
-                      </View>
-                    ) : null}
-
-                    <View style={styles.eventRsvpBtn}>
-                      <Text style={styles.eventRsvpText}>View Details</Text>
-                      <Ionicons name="chevron-forward" size={14} color="#fff" />
-                    </View>
-                  </View>
-                </TouchableOpacity>
+                <View style={styles.eventRsvpBtn}>
+                  <Text style={styles.eventRsvpText}>View Details</Text>
+                  <Ionicons name="chevron-forward" size={14} color="#fff" />
+                </View>
               </View>
-            )}
+            </TouchableOpacity>
+          </View>
+        )}
 
-            {/* ─── Empty State ─── */}
-            {analyzedEntries.length === 0 && !isAnalyzing && (
-              <View style={styles.emptyContainer}>
-                <Ionicons name="sparkles-outline" size={56} color="#D1D5DB" />
-                <Text style={styles.emptyTitle}>Your smart dashboard</Text>
-                <Text style={styles.emptySubtitle}>
-                  {unprocessedCount > 0
-                    ? `${unprocessedCount} entries waiting for AI analysis.`
-                    : 'Share content from other apps to see AI-powered insights here.'}
-                </Text>
-              </View>
-            )}
-          </>
+        {/* ─── Empty State ─── */}
+        {analyzedEntries.length === 0 && !isAnalyzing && (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="sparkles-outline" size={56} color="#D1D5DB" />
+            <Text style={styles.emptyTitle}>Your smart dashboard</Text>
+            <Text style={styles.emptySubtitle}>
+              {unprocessedCount > 0
+                ? `${unprocessedCount} entries waiting for AI analysis.`
+                : 'Share content from other apps to see AI-powered insights here.'}
+            </Text>
+          </View>
         )}
       </ScrollView>
+
+      {/* ─── Search Overlay ─── */}
+      {searchQuery.trim().length > 0 && (
+        <Animated.View
+          entering={FadeIn.duration(400)}
+          exiting={FadeOut.duration(300)}
+          style={[styles.searchOverlay, { paddingTop: insets.top + 72 }]}
+        >
+          <BlurView intensity={100} tint="light" style={StyleSheet.absoluteFill} />
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.searchOverlayScroll}
+          >
+            <Animated.Text
+              entering={FadeIn.delay(100)}
+              style={styles.sectionTitle}
+            >
+              Search Results ({filteredEntries.length})
+            </Animated.Text>
+            {filteredEntries.length > 0 ? (
+              filteredEntries.map((item, idx) => (
+                <Animated.View
+                  key={item.id}
+                  entering={FadeIn.delay(150 + idx * 40).duration(400)}
+                  layout={LinearTransition}
+                >
+                  <CompactCard
+                    id={item.id}
+                    data={item.analysis}
+                    sourceUrl={item.sourceUrl}
+                    createdAt={item.createdAt}
+                  />
+                </Animated.View>
+              ))
+            ) : (
+              <Animated.View
+                entering={FadeIn.delay(200)}
+                style={styles.noResultsContainer}
+              >
+                <Ionicons name="search" size={48} color="#D1D5DB" />
+                <Text style={styles.noResultsText}>No results for "{searchQuery}"</Text>
+                <Text style={styles.noResultsSub}>Try different keywords or tags</Text>
+              </Animated.View>
+            )}
+          </ScrollView>
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -515,83 +566,179 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
 
-  // Header
-  header: {
-    paddingTop: 56,
-    paddingHorizontal: 20,
-    paddingBottom: 4,
+  // Hero Section
+  heroWrapper: {
+    paddingHorizontal: 10,
   },
-  profileRow: {
+  heroBackground: {
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    borderBottomLeftRadius: 40,
+    borderBottomRightRadius: 40,
+    paddingTop: 80, // Slightly reduced to compensate for being lower
+    paddingBottom: 10, // Exactly match left and right horizontal visual margin of slider
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  heroBackgroundImage: {
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    borderBottomLeftRadius: 40,
+    borderBottomRightRadius: 40,
+  },
+  heroTopBar: {
+    alignItems: 'flex-end',
+    marginBottom: 8,
+    paddingHorizontal: 24, // 14 inner + 10 margin
+  },
+  logoutIconBtn: {
+    backgroundColor: 'rgba(0,0,0,0.2)',
+    padding: 8,
+    borderRadius: 24,
+  },
+  welcomeSub: {
+    marginTop: 24,
+    paddingHorizontal: 24,
+    fontSize: 16,
+    color: '#FFFFFF',
+    fontWeight: '300', // Elegance profile match
+    textAlign: 'center',
+    marginBottom: 4,
+    letterSpacing: 1.5,
+    opacity: 0.9,
+  },
+  welcomeName: {
+    paddingHorizontal: 24,
+    fontSize: 32,
+    color: '#FFFFFF',
+    fontWeight: '400', // Sleek modern balance
+    textAlign: 'center',
+    marginBottom: 72,
+    letterSpacing: 0.5,
+  },
+  analyseBarWrapper: {
+    borderRadius: 30,
+    marginBottom: 10,
+    marginHorizontal: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    elevation: 6,
+    backgroundColor: 'transparent',
+  },
+  analyseBar: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    width: '100%',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 30,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.15)',
+    overflow: 'hidden',
   },
-  profileInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-  },
-  avatarPlaceholder: {
-    backgroundColor: '#4285F4',
+  analyseBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
     justifyContent: 'center',
     alignItems: 'center',
+    marginRight: 12,
   },
-  greetingContainer: {
-    marginLeft: 12,
-  },
-  greetingText: {
-    fontSize: 12,
-    color: '#9AA0A6',
-    fontWeight: '500',
-  },
-  nameText: {
-    fontSize: 18,
+  analyseBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 14,
     fontWeight: '700',
-    color: '#1A1A2E',
   },
-  logoutButton: {
-    padding: 9,
-    borderRadius: 10,
-    backgroundColor: '#FEE2E2',
+  analyseText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
   },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  analyseActionBtnWrapper: {
+    borderRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
   },
-  saveHeaderButton: {
-    padding: 8,
-    borderRadius: 10,
-    backgroundColor: '#E8F0FE',
+  analyseActionBtnBlur: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.8)',
+    overflow: 'hidden',
+  },
+  analyseActionBtnText: {
+    color: '#1A1A1A',
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 0.5,
   },
 
-  // Search
+
+  searchHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 100,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.2)',
+  },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(255,255,255,0.6)',
     marginHorizontal: 20,
-    marginTop: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 12,
-    gap: 10,
+    marginVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 16,
+    gap: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: 'rgba(255,255,255,0.8)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  searchOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#F8F9FB',
+    zIndex: 90,
+  },
+  searchOverlayScroll: {
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+    paddingTop: 10,
+  },
+  noResultsSub: {
+    fontSize: 14,
+    color: '#9E9E9E',
+    marginTop: 8,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     color: '#1A1A2E',
+    fontWeight: '500',
     padding: 0,
   },
 
-  // Bento Grid
   bentoGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -603,26 +750,62 @@ const styles = StyleSheet.create({
   bentoItem: {
     width: BENTO_ITEM_SIZE,
     height: BENTO_ITEM_SIZE,
-    borderRadius: 16,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.03)',
+  },
+  bentoItemInner: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 20,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
+  },
+  bentoIconWrapper: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   bentoLabel: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1A1A2E',
+    letterSpacing: 0.3,
   },
   bentoBadge: {
     position: 'absolute',
-    top: 8,
-    right: 8,
+    top: -5,
+    right: -5,
+    zIndex: 10,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#D93025',
+    justifyContent: 'center',
+    alignItems: 'center',
     paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
+    shadowColor: '#D93025',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
   },
   bentoBadgeText: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
 
   // Sections

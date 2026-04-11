@@ -1,4 +1,12 @@
-import { ToastAndroid } from 'react-native';
+import { ToastAndroid, Platform, Alert, DeviceEventEmitter } from 'react-native';
+
+const showToast = (message: string, duration = ToastAndroid.SHORT) => {
+    if (Platform.OS === 'android') {
+        ToastAndroid.show(message, duration);
+    } else {
+        Alert.alert('SaveSense', message);
+    }
+};
 import { scrapeInstagramPost } from './instagramScraper';
 import { supabase } from './supabase';
 
@@ -148,7 +156,7 @@ const shareTask = async (taskData: any) => {
 
         if (authError || !user) {
             console.error('[Headless] Authentication fail:', authError?.message || 'No user session');
-            ToastAndroid.show('Please login to SaveSense first', ToastAndroid.LONG);
+            showToast('Please login to SaveSense first', ToastAndroid.LONG);
             return;
         }
 
@@ -228,7 +236,7 @@ const shareTask = async (taskData: any) => {
 
         if (existing) {
             console.log('[Headless] Already exists, ID:', existing.id);
-            ToastAndroid.show('Link already saved!', ToastAndroid.SHORT);
+            showToast('Link already saved!', ToastAndroid.SHORT);
             return;
         }
 
@@ -247,10 +255,10 @@ const shareTask = async (taskData: any) => {
         }
 
         console.log('[Headless] Save confirmed. Row ID:', insertedData?.[0]?.id);
-        ToastAndroid.show('Link Saved!', ToastAndroid.SHORT);
+        DeviceEventEmitter.emit('onNewShareSaved');
     } catch (error: any) {
         console.error('[Headless] Fatal task error:', error.message || error);
-        ToastAndroid.show('Failed to save link', ToastAndroid.SHORT);
+        showToast('Failed to save link', ToastAndroid.SHORT);
     }
 };
 

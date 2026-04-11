@@ -1,5 +1,7 @@
 import { AnalysisResult } from '@/types/analysis';
 import { Ionicons } from '@expo/vector-icons';
+import MaskedView from '@react-native-masked-view/masked-view';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -69,29 +71,41 @@ const CompactCard: React.FC<CompactCardProps> = ({ id, data, sourceUrl, createdA
 
     return (
         <TouchableOpacity style={styles.card} onPress={handleViewMore} activeOpacity={0.7}>
-            {/* Image / Placeholder */}
-            {imageUrl ? (
-                <Image source={{ uri: imageUrl }} style={styles.thumb} resizeMode="cover" />
-            ) : (
-                <View style={[styles.thumb, styles.placeholderThumb]}>
-                    <Ionicons name={intentIcon as any} size={24} color={intentColor + '60'} />
+            {/* Image Section with Masked Fade */}
+            <View style={styles.imageContainer}>
+                <View style={styles.imageWrapper}>
+                    <MaskedView
+                        style={{ flex: 1 }}
+                        maskElement={
+                            <LinearGradient
+                                colors={['rgba(0,0,0,1)', 'rgba(0,0,0,1)', 'rgba(0,0,0,0)']}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 0 }}
+                                style={StyleSheet.absoluteFill}
+                            />
+                        }
+                    >
+                        {imageUrl ? (
+                            <Image source={{ uri: imageUrl }} style={styles.thumb} resizeMode="cover" />
+                        ) : (
+                            <View style={[styles.thumb, styles.placeholderThumb]}>
+                                <Ionicons name={intentIcon as any} size={24} color={intentColor + '60'} />
+                            </View>
+                        )}
+                    </MaskedView>
                 </View>
-            )}
+            </View>
 
             {/* Content */}
             <View style={styles.content}>
-                {/* Top row: intent badge + date */}
+                {/* Float Badge above Title */}
                 <View style={styles.topRow}>
                     {!hideBadge && (
-                        <View style={[styles.intentBadge, { backgroundColor: intentColor + '15' }]}>
-                            <Ionicons name={intentIcon as any} size={10} color={intentColor} />
+                        <View style={[styles.intentBadge, { backgroundColor: intentColor + '20' }]}>
                             <Text style={[styles.intentText, { color: intentColor }]}>
-                                {data.intent_type.replace('_', ' ').toUpperCase()}
+                                {data.intent_type.replace('_', ' & ').replace(/\b\w/g, l => l.toUpperCase())}
                             </Text>
                         </View>
-                    )}
-                    {createdAt && (
-                        <Text style={styles.dateText}>{formatDate(createdAt)}</Text>
                     )}
                 </View>
 
@@ -100,61 +114,18 @@ const CompactCard: React.FC<CompactCardProps> = ({ id, data, sourceUrl, createdA
                     {data.product_details?.product_name || data.title}
                 </Text>
 
-                {/* Product Meta (Brand & Price) */}
-                {data.intent_type === 'product' && (data.product_details?.brand || data.product_details?.price) && (
-                    <View style={styles.productMetaRow}>
-                        {data.product_details.brand && (
-                            <View style={styles.brandBadge}>
-                                <Text style={styles.brandText}>{data.product_details.brand}</Text>
-                            </View>
-                        )}
-                        {data.product_details.price && (
-                            <Text style={styles.priceText}>{data.product_details.price}</Text>
-                        )}
-                    </View>
-                )}
-
-                {/* Summary */}
-                <Text style={styles.summary} numberOfLines={data.intent_type === 'product' ? 1 : 2}>
-                    {data.summary}
-                </Text>
-
-                {/* Watchlist Quick Action */}
-                {data.intent_type === 'watchlist' && onToggleWatched && (
-                    <TouchableOpacity
-                        style={[
-                            styles.watchedToggle,
-                            anyData.user_state?.is_watched ? styles.watchedToggleActive : styles.watchedToggleInactive
-                        ]}
-                        onPress={(e) => {
-                            e.stopPropagation();
-                            onToggleWatched();
-                        }}
-                        activeOpacity={0.6}
-                    >
-                        <Ionicons
-                            name={anyData.user_state?.is_watched ? "checkmark-done-circle" : "checkmark-circle-outline"}
-                            size={14}
-                            color={anyData.user_state?.is_watched ? "#7C4DFF" : "#9AA0A6"}
-                        />
-                        <Text style={[
-                            styles.watchedToggleText,
-                            { color: anyData.user_state?.is_watched ? "#7C4DFF" : "#6B7280" }
-                        ]}>
-                            {anyData.user_state?.is_watched ? 'Watched' : 'Mark as Watched'}
-                        </Text>
-                    </TouchableOpacity>
-                )}
-
-                {/* Deadline Indicator for Events */}
-                {data.intent_type === 'event' && data.time_sensitive?.deadline && (
-                    <View style={styles.deadlineIndicator}>
-                        <Ionicons name="alarm-outline" size={12} color="#D93025" />
-                        <Text style={styles.deadlineIndicatorText}>
-                            Deadline: {new Date(data.time_sensitive.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                        </Text>
-                    </View>
-                )}
+                {/* Subtitle Row with Icon */}
+                <View style={styles.subtitleRow}>
+                    <Ionicons 
+                        name={(intentIcon + '-outline') as any} 
+                        size={12} 
+                        color="#9AA0A6" 
+                    />
+                    <Text style={styles.subtitleText} numberOfLines={1}>
+                        {data.product_details?.brand || data.intent_type.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                        {data.product_details?.price ? ` • ${data.product_details.price}` : ''}
+                    </Text>
+                </View>
             </View>
         </TouchableOpacity>
     );
@@ -164,19 +135,33 @@ const styles = StyleSheet.create({
     card: {
         flexDirection: 'row',
         backgroundColor: '#fff',
-        borderRadius: 14,
-        marginBottom: 10,
-        padding: 12,
+        borderRadius: 20,
+        marginBottom: 12,
+        height: 100,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 6,
-        elevation: 1,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.08,
+        shadowRadius: 16,
+        elevation: 4,
+    },
+    imageContainer: {
+        width: 120,
+        height: '100%',
+        padding: 6,
+    },
+    imageWrapper: {
+        flex: 1,
+        borderLeftWidth: 1,
+        borderTopWidth: 1,
+        borderBottomWidth: 1,
+        borderColor: 'rgba(0,0,0,0.08)',
+        borderRadius: 14,
+        overflow: 'hidden',
     },
     thumb: {
-        width: 72,
-        height: 72,
-        borderRadius: 10,
+        width: '100%',
+        height: '100%',
+        borderRadius: 14, // Inner rounding
         backgroundColor: '#f0f1f3',
     },
     placeholderThumb: {
@@ -185,122 +170,43 @@ const styles = StyleSheet.create({
     },
     content: {
         flex: 1,
-        marginLeft: 12,
+        paddingLeft: 4, // More space for text to breathe near fade
+        paddingRight: 16,
         justifyContent: 'center',
     },
     topRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 4,
+        marginBottom: 8,
     },
     intentBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-        gap: 3,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 10,
     },
     intentText: {
-        fontSize: 8,
+        fontSize: 10,
         fontWeight: '700',
-        letterSpacing: 0.3,
-    },
-    dateText: {
-        fontSize: 11,
-        color: '#9AA0A6',
-        fontWeight: '500',
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
     },
     title: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#1A1A2E',
-        marginBottom: 2,
-    },
-    summary: {
-        fontSize: 12,
-        color: '#6B7280',
-        lineHeight: 16,
-        marginBottom: 6,
-    },
-    tagsRow: {
-        flexDirection: 'row',
-        gap: 4,
-    },
-    productMetaRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        marginVertical: 4,
-    },
-    brandBadge: {
-        backgroundColor: '#F1F3F4',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    brandText: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#5F6368',
-        textTransform: 'uppercase',
-    },
-    priceText: {
-        fontSize: 14,
+        fontSize: 16,
         fontWeight: '800',
-        color: '#1A73E8',
+        color: '#1A1A2E',
+        lineHeight: 20,
     },
-    tagPill: {
-        backgroundColor: '#F0F1F3',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    tagText: {
-        fontSize: 10,
-        color: '#5F6368',
-        fontWeight: '600',
-    },
-    watchedToggle: {
+    subtitleRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 5,
         marginTop: 8,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 20,
-        alignSelf: 'flex-start',
-        borderWidth: 1,
-    },
-    watchedToggleInactive: {
-        backgroundColor: '#F9FAFB',
-        borderColor: '#E5E7EB',
-    },
-    watchedToggleActive: {
-        backgroundColor: '#F3E5F5',
-        borderColor: '#EDE7F6',
-    },
-    watchedToggleText: {
-        fontSize: 10,
-        fontWeight: '700',
-        letterSpacing: 0.1,
-    },
-    deadlineIndicator: {
-        flexDirection: 'row',
-        alignItems: 'center',
         gap: 4,
-        marginTop: 6,
-        backgroundColor: '#FCE8E6',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-        alignSelf: 'flex-start',
     },
-    deadlineIndicatorText: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#D93025',
+    subtitleText: {
+        fontSize: 13,
+        color: '#6B7280',
+        fontWeight: '500',
+        flex: 1,
     },
 });
 
