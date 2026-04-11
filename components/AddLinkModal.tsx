@@ -11,7 +11,7 @@ import {
   Image,
 } from 'react-native';
 import Modal from 'react-native-modal';
-
+import { getPlatform, fetchTwitterMetadata, fetchRedditMetadata, fetchUrlMetadata } from '@/lib/scraper';
 interface AddLinkModalProps {
   visible: boolean;
   onClose: () => void;
@@ -46,10 +46,10 @@ export default function AddLinkModal({ visible, onClose, onSuccess }: AddLinkMod
 
   // Reusable metadata fetcher
   const getMetadata = useCallback(async (targetUrl: string): Promise<MetadataPreview | null> => {
-    const isYouTube = targetUrl.includes('youtube.com/') || targetUrl.includes('youtu.be/');
+    const platform = getPlatform(targetUrl);
 
     try {
-      if (isYouTube) {
+      if (platform === 'youtube') {
         const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(targetUrl)}&format=json`;
         const res = await fetch(oembedUrl);
         if (res.ok) {
@@ -58,41 +58,44 @@ export default function AddLinkModal({ visible, onClose, onSuccess }: AddLinkMod
             title: data.title,
             thumbnail: data.thumbnail_url,
             author: data.author_name,
+            isCustom: true
+          };
+        }
+      }
+
+      if (platform === 'twitter') {
+        const data = await fetchTwitterMetadata(targetUrl);
+        if (data) {
+          return {
+            title: data.title,
+            thumbnail: data.image,
+            author: 'X (Twitter)',
+            isCustom: true
+          };
+        }
+      }
+
+      if (platform === 'reddit') {
+        const data = await fetchRedditMetadata(targetUrl);
+        if (data) {
+          return {
+            title: data.title,
+            thumbnail: data.image || '',
+            author: data.author || data.subreddit,
+            isCustom: true
           };
         }
       }
 
       // Generic Scraper
-      const res = await fetch(targetUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1'
-        }
-      });
-
-      if (res.ok) {
-        const html = await res.text();
-        const getMeta = (property: string) => {
-          const regex = new RegExp(`<meta[^>]*?property=["'](?:og:)${property}["'][^>]*?content=["']([^"']*)["']`, 'i');
-          const match = html.match(regex);
-          if (match) return match[1];
-          const nameRegex = new RegExp(`<meta[^>]*?name=["']${property}["'][^>]*?content=["']([^"']*)["']`, 'i');
-          const nameMatch = html.match(nameRegex);
-          return nameMatch ? nameMatch[1] : null;
+      const scraped = await fetchUrlMetadata(targetUrl);
+      if (scraped && scraped.title !== 'Untitled Link') {
+        return {
+          title: scraped.title || '',
+          thumbnail: scraped.image || '',
+          author: scraped.siteName || new URL(targetUrl).hostname.replace('www.', ''),
+          isCustom: true
         };
-
-        const title = getMeta('title') || html.match(/<title>(.*?)<\/title>/i)?.[1] || '';
-        const image = getMeta('image') || '';
-        const description = getMeta('description') || '';
-        const siteName = getMeta('site_name') || new URL(targetUrl).hostname.replace('www.', '');
-
-        if (title || description) {
-          return {
-            title: title || description,
-            thumbnail: image,
-            author: siteName,
-            isCustom: true
-          };
-        }
       }
     } catch (e) {
       console.log('[MetadataFetch] Error:', e);

@@ -21,6 +21,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import Animated, { useSharedValue, withRepeat, withTiming, useAnimatedStyle, withSequence, Easing } from 'react-native-reanimated';
 
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -79,6 +80,35 @@ export default function HomeScreen() {
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [searchQuery, setSearchQuery] = useState('');
 
+  // ── Animation ──
+  const glowOpacity = useSharedValue(0.4);
+  const glowScale = useSharedValue(0.98);
+
+  useEffect(() => {
+    if (isAnalyzing) {
+      glowOpacity.value = withRepeat(
+        withSequence(withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.ease) }), withTiming(0.4, { duration: 1000, easing: Easing.inOut(Easing.ease) })),
+        -1,
+        true
+      );
+      glowScale.value = withRepeat(
+        withSequence(withTiming(1.02, { duration: 1000, easing: Easing.inOut(Easing.ease) }), withTiming(0.98, { duration: 1000, easing: Easing.inOut(Easing.ease) })),
+        -1,
+        true
+      );
+    } else {
+      glowOpacity.value = withTiming(0.4);
+      glowScale.value = withTiming(0.98);
+    }
+  }, [isAnalyzing]);
+
+  const animatedGlowStyle = useAnimatedStyle(() => {
+    return {
+      opacity: glowOpacity.value,
+      transform: [{ scale: glowScale.value }],
+    };
+  });
+
 
   // ── Data fetching ──
 
@@ -120,31 +150,37 @@ export default function HomeScreen() {
 
   // ── Auto-analyze ──
 
-  const hasAutotriggered = React.useRef(false);
+  const attemptedIds = React.useRef<Set<string>>(new Set());
+
   useEffect(() => {
-    if (!loading && entries.length > 0 && !isAnalyzing && !hasAutotriggered.current) {
+    if (!loading && entries.length > 0 && !isAnalyzing) {
       const pending = entries.filter(e =>
-        !e.is_processed ||
+        (!e.is_processed ||
         !e.metadata?.analysis ||
         e.metadata?.analysis?.intent_type === 'content_cluster' ||
-        e.metadata?.analysis?.intent_type === 'cluster'
+        e.metadata?.analysis?.intent_type === 'cluster') &&
+        !attemptedIds.current.has(e.id)
       );
       if (pending.length > 0) {
-        hasAutotriggered.current = true;
-        handleAnalyze();
+        handleAnalyze(pending, false);
       }
     }
-  }, [loading, entries.length, isAnalyzing]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, entries, isAnalyzing]);
 
-  const handleAnalyze = async () => {
-    const unprocessed = entries.filter(e =>
+  const handleAnalyze = async (pendingItems?: DbEntry[], isManual = true) => {
+    const rawUnprocessed = pendingItems || entries.filter(e =>
       !e.is_processed ||
       !e.metadata?.analysis ||
       e.metadata?.analysis?.intent_type === 'content_cluster' ||
       e.metadata?.analysis?.intent_type === 'cluster'
     );
+    
+    // Filter out already attempted IDs if this is an automatic trigger
+    const unprocessed = isManual ? rawUnprocessed : rawUnprocessed.filter(e => !attemptedIds.current.has(e.id));
+
     if (unprocessed.length === 0) {
-      Alert.alert('All Done', 'All entries have already been analyzed!');
+      if (isManual) Alert.alert('All Done', 'All entries have already been analyzed!');
       return;
     }
 
@@ -153,6 +189,7 @@ export default function HomeScreen() {
 
     for (let i = 0; i < unprocessed.length; i++) {
       const entry = unprocessed[i];
+      attemptedIds.current.add(entry.id);
       setProgress({ current: i + 1, total: unprocessed.length });
       try {
         const result = await analyzeContent(entry.value, entry.metadata, entry.content_type);
@@ -164,6 +201,19 @@ export default function HomeScreen() {
           .eq('user_id', user?.id);
       } catch (err) {
         console.error(`Error analyzing entry ${entry.id}:`, err);
+        // Auto-resolve failed queries to prevent them from getting stuck in a ghost-queue
+        const fallbackAnalysis = {
+           intent_type: 'general',
+           title: entry.metadata?.title || 'Saved Link',
+           summary: 'Analysis failed. The link was saved but AI categorization could not complete.',
+           tags: ['uncategorized']
+        };
+        const updatedMetadata = { ...(entry.metadata || {}), analysis: fallbackAnalysis };
+        await supabase
+          .from('shared_entries')
+          .update({ is_processed: true, metadata: updatedMetadata })
+          .eq('id', entry.id)
+          .eq('user_id', user?.id);
       }
     }
 
@@ -387,31 +437,27 @@ export default function HomeScreen() {
               })}
             </View>
 
-            {/* ─── Analyze Button ─── */}
-            {unprocessedCount > 0 && !isAnalyzing && (
-              <TouchableOpacity style={styles.analyzeButton} onPress={handleAnalyze}>
-                <Ionicons name="sparkles" size={18} color="#fff" />
-                <Text style={styles.analyzeButtonText}>
-                  Analyze {unprocessedCount} New {unprocessedCount === 1 ? 'Entry' : 'Entries'}
-                </Text>
-              </TouchableOpacity>
-            )}
+            {/* (Analyze Button has been removed to ensure seamless automation) */}
 
+            {/* ─── AI Analysis Banner ─── */}
             {isAnalyzing && (
-              <View style={styles.progressContainer}>
-                <ActivityIndicator size="small" color="#4285F4" />
-                <Text style={styles.progressText}>
-                  Analyzing {progress.current}/{progress.total}...
-                </Text>
-                <View style={styles.progressBar}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      { width: `${(progress.current / progress.total) * 100}%` },
-                    ]}
-                  />
-                </View>
-              </View>
+              <Animated.View style={[styles.aiBannerContainer, animatedGlowStyle]}>
+                 <View style={styles.aiBannerContent}>
+                    <Ionicons name="sparkles" size={20} color="#7C4DFF" style={styles.aiBannerIcon} />
+                    <View style={styles.aiBannerTextCol}>
+                      <Text style={styles.aiBannerTitle}>
+                        Smart Analysis in Progress
+                      </Text>
+                      <Text style={styles.aiBannerSubtitle}>
+                        Categorizing {progress.current} of {progress.total} link{progress.total !== 1 ? 's' : ''}...
+                      </Text>
+                    </View>
+                    <ActivityIndicator size="small" color="#7C4DFF" />
+                 </View>
+                 <View style={styles.aiProgressBarBg}>
+                   <View style={[styles.aiProgressBarFill, { width: `${(progress.current / progress.total) * 100}%` }]} />
+                 </View>
+              </Animated.View>
             )}
 
             {/* ─── Recently Added Slideshow ─── */}
@@ -662,31 +708,52 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // Progress
-  progressContainer: {
+  // AI Banner
+  aiBannerContainer: {
     marginHorizontal: 20,
-    marginBottom: 16,
-    backgroundColor: '#fff',
-    padding: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    gap: 6,
-  },
-  progressText: {
-    fontSize: 13,
-    color: '#6B7280',
-    fontWeight: '600',
-  },
-  progressBar: {
-    width: '100%',
-    height: 4,
-    backgroundColor: '#E5E7EB',
-    borderRadius: 2,
+    marginBottom: 20,
+    backgroundColor: '#F3E8FF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E9D5FF',
     overflow: 'hidden',
+    shadowColor: '#7C4DFF',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
   },
-  progressFill: {
+  aiBannerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+  },
+  aiBannerIcon: {
+    marginRight: 12,
+  },
+  aiBannerTextCol: {
+    flex: 1,
+  },
+  aiBannerTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#4C1D95',
+    marginBottom: 2,
+  },
+  aiBannerSubtitle: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#6D28D9',
+    opacity: 0.8,
+  },
+  aiProgressBarBg: {
+    height: 4,
+    backgroundColor: '#E9D5FF',
+    width: '100%',
+  },
+  aiProgressBarFill: {
     height: '100%',
-    backgroundColor: '#4285F4',
+    backgroundColor: '#7C4DFF',
     borderRadius: 2,
   },
 
