@@ -3,7 +3,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Redirect, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React from 'react';
+import * as SplashScreen from 'expo-splash-screen';
+import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Image } from 'expo-image';
@@ -15,6 +16,14 @@ function RootLayoutNav() {
   const { session, loading } = useAuth();
   const segments = useSegments();
   const colorScheme = useColorScheme();
+
+  useEffect(() => {
+    if (!loading) {
+      SplashScreen.hideAsync().catch(() => {
+        /* ignore errors in environments where splash screen might not be present */
+      });
+    }
+  }, [loading]);
 
   if (loading) {
     return (

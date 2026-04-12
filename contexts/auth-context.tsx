@@ -19,21 +19,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        // Check for initial session
-        supabase.auth.getSession().then(({ data: { session } }) => {
-            setSession(session);
-            setLoading(false);
-        });
+        // Safety timeout to prevent infinite splash hang
+        const timeoutId = setTimeout(() => {
+            if (loading) {
+                console.warn('[Auth] Initialization timed out, forcing UI unlock.');
+                setLoading(false);
+            }
+        }, 5000);
+
+        // Check for initial session with explicit error handling
+        supabase.auth.getSession()
+            .then(({ data: { session } }) => {
+                console.log('[Auth] Session initialized:', session?.user?.email || 'No user');
+                setSession(session);
+            })
+            .catch(err => {
+                console.error('[Auth] getSession Fatal Error:', err);
+            })
+            .finally(() => {
+                clearTimeout(timeoutId);
+                setLoading(false);
+            });
 
         // Listen for auth changes
         const { data: { subscription } } = supabase.auth.onAuthStateChange(
             async (_event, session) => {
-                console.log('Auth State Change:', _event, session?.user?.email);
+                console.log('[Auth] State Change:', _event, session?.user?.email);
                 setSession(session);
             }
         );
 
-        return () => subscription.unsubscribe();
+        return () => {
+            clearTimeout(timeoutId);
+            subscription.unsubscribe();
+        };
     }, []);
 
     return (
