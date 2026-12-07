@@ -1,0 +1,6 @@
+{
+  "name": "SaveSense",
+  "description": "Personal link curation and kinetic stack workspace for organizing saved places, events, films, and products.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

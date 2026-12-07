@@ -1,0 +1,232 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SaveSense — Editorial Timeline Concept</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'paper': '#FFFFFF',
+            'paper-subtle': '#F7F7F5',
+            'ink': '#111111',
+            'ink-muted': '#666662',
+            'hairline': '#E5E5E0',
+            'accent': '#111111',
+          },
+          fontFamily: {
+            'serif': ['"Instrument Serif"', 'serif'],
+            'sans': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .dot-grid {
+      background-image: radial-gradient(#D5D5CE 1px, transparent 1px);
+      background-size: 12px 12px;
+    }
+    .stream-row { transition: background-color 160ms ease-out; }
+    .expand-panel { transition: opacity 200ms ease-out; }
+  </style>
+</head>
+<body class="bg-paper text-ink font-sans antialiased">
+  <div class="max-w-[390px] mx-auto min-h-screen bg-paper flex flex-col pb-24">
+
+    <!-- Whisper-Quiet Top Bar -->
+    <header class="sticky top-0 z-30 bg-paper/90 backdrop-blur-md px-5 pt-4 pb-3 border-b border-hairline flex items-center justify-between">
+      <div class="flex items-baseline gap-2">
+        <span class="font-serif text-2xl tracking-tight text-ink">SaveSense</span>
+        <span class="font-mono text-xs text-ink-muted tabular-nums">· 27</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" aria-label="Search archive" class="h-9 px-3 rounded-full border border-hairline bg-paper-subtle text-ink-muted flex items-center gap-1.5 text-xs hover:text-ink transition-colors">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">search</span>
+          <span>Search</span>
+        </button>
+        <a href="#profile" aria-label="Maya Lin profile" class="w-9 h-9 rounded-full overflow-hidden border border-hairline block">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCUbnR8MtAsckOPMmqfxceutbpKvHXgp5hcbtAwCXza8IHdDnulL7RINe1PcMFHVsyBBuzwSg62dEwlfyxz8qnqWrqknSkh__-smbPGVuTLOnwt2UOvWcBINTQrPSqbxREry5Nv82fWt9og4bcBCD_vIhgOCa-q0NyAuqrRGQiGUWdLdcdmmdYGi673dmKIzWGmw2NlaSlHhb-4LGVDN2zHuHnFJh4GWSRxJ35KD3QSQ9zuj8Y" alt="Maya Lin" class="w-full h-full object-cover" data-stitch-original-src="9bab559303529f1b===../../images/avatar_maya.jpg">
+        </a>
+      </div>
+    </header>
+
+    <main class="flex-1 flex flex-col">
+
+      <!-- Inline AI Queue Ticker (Zero Heavy Box) -->
+      <section aria-label="Pending links" class="px-5 py-3 border-b border-hairline bg-paper-subtle flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-ink animate-pulse shrink-0" aria-hidden="true"></span>
+          <p class="text-xs font-medium text-ink truncate tabular-nums">3 unsorted links in inbox</p>
+        </div>
+        <button type="button" class="text-xs font-semibold text-ink underline underline-offset-4 shrink-0 hover:opacity-70 transition-opacity">
+          Analyse now →
+        </button>
+      </section>
+
+      <!-- Magnetic Category Underline Rail -->
+      <nav aria-label="Categories" class="px-5 border-b border-hairline flex items-center gap-5 overflow-x-auto">
+        <button type="button" onclick="setTab(this)" class="tab-item py-3 text-xs font-semibold text-ink border-b-2 border-ink shrink-0 transition-colors">All</button>
+        <button type="button" onclick="setTab(this)" class="tab-item py-3 text-xs font-medium text-ink-muted border-b-2 border-transparent hover:text-ink shrink-0 transition-colors">Events <span class="font-mono tabular-nums">4</span></button>
+        <button type="button" onclick="setTab(this)" class="tab-item py-3 text-xs font-medium text-ink-muted border-b-2 border-transparent hover:text-ink shrink-0 transition-colors">Food <span class="font-mono tabular-nums">8</span></button>
+        <button type="button" onclick="setTab(this)" class="tab-item py-3 text-xs font-medium text-ink-muted border-b-2 border-transparent hover:text-ink shrink-0 transition-colors">Travel <span class="font-mono tabular-nums">5</span></button>
+        <button type="button" onclick="setTab(this)" class="tab-item py-3 text-xs font-medium text-ink-muted border-b-2 border-transparent hover:text-ink shrink-0 transition-colors">Watchlist <span class="font-mono tabular-nums">6</span></button>
+        <button type="button" onclick="setTab(this)" class="tab-item py-3 text-xs font-medium text-ink-muted border-b-2 border-transparent hover:text-ink shrink-0 transition-colors">Products <span class="font-mono tabular-nums">3</span></button>
+      </nav>
+
+      <!-- Editorial Spotlight (Dot-Grid + Asymmetrical Split) -->
+      <section aria-label="Upcoming highlight" class="px-5 py-5 border-b border-hairline dot-grid">
+        <div class="rounded-2xl bg-paper border border-hairline p-4 flex gap-4 items-center">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBBtapciQCNjZoDcEdT9BATsUhBqAjw5GXzHO-GOXCN4a0-RXbvmXTLR8oi1cx5ugZN5rGYoPW3qkUlv-f2BkxxEiiJyAV7AXhJqnD_3IlH8BscMIBAk7pZOOswLpZ3sLmUfZtUCZUmUl1fSNee2L4khu2MdG3oXF_YiQdvf7_sfVJHTBrC_Z2uD2BD9Z9nVBgGIJ4CSLJLtrUI90h44G19X5jA2kN0pcGRAbUEt41oex6XjOf3Y0hWAv3f" alt="Dieter Rams exhibition" class="w-24 h-28 rounded-xl object-cover shrink-0 border border-hairline" data-stitch-original-src="39248a517fdb1605===../../images/save_event_design.jpg">
+          <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs uppercase tracking-wider text-ink-muted">Upcoming</span>
+              <span class="font-mono text-xs font-medium text-ink px-2 py-0.5 rounded-full bg-paper-subtle border border-hairline tabular-nums">In 2d</span>
+            </div>
+            <h1 class="font-serif text-xl leading-tight text-ink">Dieter Rams: Less &amp; More</h1>
+            <p class="text-xs text-ink-muted truncate">SFMOMA · Dec 08, 18:30</p>
+            <a href="#detail" class="inline-flex items-center gap-1 text-xs font-semibold text-ink mt-1">
+              <span>Add to calendar</span>
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_outward</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Chronological Stream (Tap-to-Expand Hairline Rows) -->
+      <section aria-label="Chronological saves" class="flex flex-col">
+        <div class="px-5 pt-5 pb-2 flex items-baseline justify-between">
+          <h2 class="font-serif text-2xl text-ink">Recent stream</h2>
+          <span class="font-mono text-xs text-ink-muted">Tap to preview</span>
+        </div>
+
+        <!-- Row 1 (Expanded by Default to Show Transition) -->
+        <article class="stream-row border-b border-hairline px-5 py-4 bg-paper-subtle/60">
+          <button type="button" onclick="toggleRow(&#39;row-1&#39;)" class="w-full text-left flex items-center gap-3.5">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBjfW22PM4gBmVC-aNT9XO6-RHh7hJpPpv9DOj5A3BjIR7m0MMsNoMO6xjTDrKnq1hOrlbSiOnV2Kjn0W52sCl0BKKyfB-vmR5RjkkwXAoeXYbQqFm3vJLRAamc_11T5mXfsvyXbx5oxk0tISWUdsFc1AUksEB2hL71Wj05yvoQV9rJTHpY9Y8ka53BvcjCl7SSmsgDZs6BlKOW3MHqIokWPcYPETMm_282PZebraBOgT5EMw" alt="Afuri Yuzu Shio Ramen" class="w-12 h-12 rounded-lg object-cover border border-hairline shrink-0" data-stitch-original-src="e015264e320af8cd===../../images/save_ramen.jpg">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs text-ink-muted uppercase">Food</span>
+                <span class="font-mono text-xs text-ink-muted tabular-nums">Today · 14:20</span>
+              </div>
+              <h3 class="text-sm font-semibold text-ink truncate mt-0.5">Afuri Yuzu Shio Ramen</h3>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-ink-muted shrink-0" aria-hidden="true">expand_less</span>
+          </button>
+          <div id="row-1" class="expand-panel mt-3 pl-16 flex flex-col gap-2">
+            <p class="text-xs text-ink-muted leading-relaxed">Light citrus shio broth spot in Ebisu saved from Instagram. Open late, counter seating.</p>
+            <div class="flex items-center gap-3">
+              <a href="#maps" class="text-xs font-semibold text-ink underline underline-offset-4">Open in Maps</a>
+              <a href="#detail" class="text-xs font-medium text-ink-muted hover:text-ink">Full details →</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Row 2 -->
+        <article class="stream-row border-b border-hairline px-5 py-4 hover:bg-paper-subtle/40">
+          <button type="button" onclick="toggleRow(&#39;row-2&#39;)" class="w-full text-left flex items-center gap-3.5">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCOh48fRdEPERD6ferXdtQ13BBkgOdElwUe-Tz4gtEfkERgMCE65n00sy7g8_4P7I_eR5pglZe1PIwteIL8EbIxr3_NJZAWNEo-XDlC0bc9DWhRFalx-N5twSUgk3RlN0SGC_Jqss1g6Y8TQxWsVjzRaHzaLb2RoRo-PttRtLjJEEmuaUGUirf6Mu3te8p5pmHuAE5K7JkmuCKo6TLbUWITnQ3FlLkM5W_4FnkOUinlIMQS" alt="Kamo River Machiya Stay" class="w-12 h-12 rounded-lg object-cover border border-hairline shrink-0" data-stitch-original-src="5898feda2e332806===../../images/save_kyoto.jpg">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs text-ink-muted uppercase">Travel</span>
+                <span class="font-mono text-xs text-ink-muted tabular-nums">Yesterday</span>
+              </div>
+              <h3 class="text-sm font-semibold text-ink truncate mt-0.5">Kamo River Machiya Stay</h3>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-ink-muted shrink-0" aria-hidden="true">expand_more</span>
+          </button>
+          <div id="row-2" class="expand-panel hidden mt-3 pl-16 flex flex-col gap-2">
+            <p class="text-xs text-ink-muted leading-relaxed">Restored cedar guesthouse in Higashiyama with quiet moss courtyard.</p>
+            <div class="flex items-center gap-3">
+              <a href="#detail" class="text-xs font-semibold text-ink underline underline-offset-4">Full details →</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Row 3 -->
+        <article class="stream-row border-b border-hairline px-5 py-4 hover:bg-paper-subtle/40">
+          <button type="button" onclick="toggleRow(&#39;row-3&#39;)" class="w-full text-left flex items-center gap-3.5">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDcEf-GJxU4CuADEJUuG1u5pkN9ijI34ND3M5_mJVkNZWUYLlqsovnNoKrw8sQJzoJYgiXxAbNr2D-Q9GVevWgsC3Kivmd0ZomzYczoI5jQ2Z58k2EJQOSKBnoMRBgg3O4-FEH28dxgbNdijOHsoQaDS3YYqP9Ha0uOdrRRzNAauj2LJ3CY7kCTPfBJjhUaggbJL4F8jyx10fvwlXMxM8OjZV4QXIvHXTcikrB7aSxCoIYq6g" alt="Audo Copenhagen Lounge" class="w-12 h-12 rounded-lg object-cover border border-hairline shrink-0" data-stitch-original-src="3c82a65707aec0c0===../../images/save_chair.jpg">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs text-ink-muted uppercase">Products</span>
+                <span class="font-mono text-xs text-ink-muted tabular-nums">Dec 03</span>
+              </div>
+              <h3 class="text-sm font-semibold text-ink truncate mt-0.5">Audo Copenhagen Lounge</h3>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-ink-muted shrink-0" aria-hidden="true">expand_more</span>
+          </button>
+          <div id="row-3" class="expand-panel hidden mt-3 pl-16 flex flex-col gap-2">
+            <p class="text-xs text-ink-muted leading-relaxed">Oiled oak &amp; bouclé reading chair · $1,240.</p>
+            <div class="flex items-center gap-3">
+              <a href="#detail" class="text-xs font-semibold text-ink underline underline-offset-4">Full details →</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Row 4 -->
+        <article class="stream-row border-b border-hairline px-5 py-4 hover:bg-paper-subtle/40">
+          <button type="button" onclick="toggleRow(&#39;row-4&#39;)" class="w-full text-left flex items-center gap-3.5">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDemk3xs5CEklsL273FJp8TqykC7Hdk797n_S-p8llpDJWBFfqeOnXhbJ4UgPOGBpZHltLr0w4t2-ouj4fjDva8wiov8f8Xz_0HkmArT1TFeEDd6acu_erwthutCZ-URkOYu1klYr7FZ4fcyebqF7R_nBIXXO6QY3w1Rpmm3LeiqazhNglK4pv16iyyoWipP5AgiBiTvmD_Qt7G1lHY7cUrm1o0L-rNZLgWlIwd6opuGTVnzS9Lpjwf" alt="Lisbon Story (1994)" class="w-12 h-12 rounded-lg object-cover border border-hairline shrink-0" data-stitch-original-src="c879a26ad7052161===../../images/save_film_still.jpg">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs text-ink-muted uppercase">Watchlist</span>
+                <span class="font-mono text-xs text-ink-muted tabular-nums">Dec 01</span>
+              </div>
+              <h3 class="text-sm font-semibold text-ink truncate mt-0.5">Lisbon Story (1994)</h3>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-ink-muted shrink-0" aria-hidden="true">expand_more</span>
+          </button>
+          <div id="row-4" class="expand-panel hidden mt-3 pl-16 flex flex-col gap-2">
+            <p class="text-xs text-ink-muted leading-relaxed">Wim Wenders’ 1h 40m portrait of Lisbon on MUBI.</p>
+            <div class="flex items-center gap-3">
+              <a href="#detail" class="text-xs font-semibold text-ink underline underline-offset-4">Full details →</a>
+            </div>
+          </div>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- Mibu-Inspired Minimal Bottom Bar -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 inset-x-0 z-40">
+      <div class="max-w-[390px] mx-auto bg-paper/95 backdrop-blur-md border-t border-hairline px-8 py-2.5 flex items-center justify-between">
+        <a href="#stream" aria-current="page" class="w-10 h-10 rounded-full flex items-center justify-center text-ink" aria-label="Stream">
+          <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">view_agenda</span>
+        </a>
+
+        <button type="button" aria-label="Save new link" class="w-11 h-11 rounded-full bg-ink text-paper flex items-center justify-center hover:scale-105 active:scale-95 transition-transform">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">add</span>
+        </button>
+
+        <a href="#library" class="w-10 h-10 rounded-full flex items-center justify-center text-ink-muted hover:text-ink transition-colors" aria-label="Library">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    function setTab(btn) {
+      document.querySelectorAll('.tab-item').forEach(t => {
+        t.classList.remove('font-semibold', 'text-ink', 'border-ink');
+        t.classList.add('font-medium', 'text-ink-muted', 'border-transparent');
+      });
+      btn.classList.remove('font-medium', 'text-ink-muted', 'border-transparent');
+      btn.classList.add('font-semibold', 'text-ink', 'border-ink');
+    }
+
+    function toggleRow(id) {
+      const panel = document.getElementById(id);
+      panel.classList.toggle('hidden');
+    }
+  </script>
+
+
+</body></html>

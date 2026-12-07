@@ -1,0 +1,261 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SaveSense — Kinetic Stack Concept</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'charcoal': '#181817',
+            'charcoal-soft': '#242422',
+            'charcoal-border': '#32322F',
+            'ink-muted': '#A6A49E',
+            'stone': '#F2EFE9',
+            'stone-card': '#FFFFFF',
+            'stone-tint': '#E6E1D8',
+            'ink': '#181817',
+            'ink-secondary': '#5E5C56',
+            'terracotta': '#9A2F10',
+            'terracotta-soft': '#F8E3DC',
+          },
+          fontFamily: {
+            'sans': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace'],
+          },
+          borderRadius: {
+            'sheet': '28px',
+            'card': '20px',
+          }
+        }
+      }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .card-transition { transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 220ms ease-out; }
+    .dial-ring { transition: stroke-dashoffset 600ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  </style>
+</head>
+<body class="bg-charcoal text-stone font-sans antialiased">
+  <div class="max-w-[390px] mx-auto min-h-screen bg-charcoal flex flex-col justify-between">
+
+    <!-- Upper Charcoal Stage: Inbox Pulse & AI Dial -->
+    <header class="px-5 pt-4 pb-6 flex flex-col gap-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-terracotta" aria-hidden="true"></span>
+          <span class="font-mono text-xs uppercase tracking-widest text-ink-muted">SaveSense</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" aria-label="Search saves" class="w-9 h-9 rounded-full bg-charcoal-soft border border-charcoal-border text-stone flex items-center justify-center hover:bg-charcoal-border transition-colors">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+          </button>
+          <a href="#profile" aria-label="Maya Lin profile" class="w-9 h-9 rounded-full overflow-hidden border border-charcoal-border block">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCUbnR8MtAsckOPMmqfxceutbpKvHXgp5hcbtAwCXza8IHdDnulL7RINe1PcMFHVsyBBuzwSg62dEwlfyxz8qnqWrqknSkh__-smbPGVuTLOnwt2UOvWcBINTQrPSqbxREry5Nv82fWt9og4bcBCD_vIhgOCa-q0NyAuqrRGQiGUWdLdcdmmdYGi673dmKIzWGmw2NlaSlHhb-4LGVDN2zHuHnFJh4GWSRxJ35KD3QSQ9zuj8Y" alt="Maya Lin" class="w-full h-full object-cover" data-stitch-original-src="9bab559303529f1b===../../images/avatar_maya.jpg">
+          </a>
+        </div>
+      </div>
+
+      <!-- Tactile Radial Dial (inspired by Laras Espresso) -->
+      <div class="flex items-center justify-between gap-4 py-1">
+        <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
+          <svg class="w-28 h-28 -rotate-90" viewBox="0 0 112 112" aria-hidden="true">
+            <circle cx="56" cy="56" r="46" fill="none" stroke="#32322F" stroke-width="4" stroke-dasharray="3 5"></circle>
+            <circle id="dial-progress" class="dial-ring" cx="56" cy="56" r="46" fill="none" stroke="#F2EFE9" stroke-width="4" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="195"></circle>
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span id="pending-count" class="text-2xl font-semibold text-stone tabular-nums leading-none">03</span>
+            <span class="font-mono text-xs text-ink-muted mt-1">pending</span>
+          </div>
+        </div>
+
+        <div class="flex-1 flex flex-col items-start gap-2.5">
+          <div>
+            <p class="text-lg font-semibold text-stone leading-snug">Morning, Maya</p>
+            <p id="dial-subtitle" class="text-sm text-ink-muted mt-0.5">3 new links ready to sort into your stack.</p>
+          </div>
+          <button id="analyse-btn" type="button" onclick="triggerAnalyse()" class="inline-flex items-center gap-2 rounded-full bg-stone text-ink px-4 py-2 text-xs font-semibold hover:bg-stone-card transition-transform active:scale-95">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">auto_awesome</span>
+            <span id="analyse-label">Analyse 3</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Lower Warm Stone Sheet: Interactive Stack & Category Dock -->
+    <main class="flex-1 bg-stone text-ink rounded-t-sheet px-5 pt-5 pb-28 flex flex-col gap-5">
+
+      <!-- Morphing Category Filter Strip -->
+      <div class="flex items-center gap-2 overflow-x-auto pb-1 -mx-5 px-5" role="tablist" aria-label="Filter stack by category">
+        <button type="button" role="tab" aria-selected="true" onclick="selectCategory(this, &#39;All&#39;)" class="cat-pill shrink-0 rounded-full bg-charcoal text-stone px-3.5 py-1.5 text-xs font-semibold transition-colors">All · 27</button>
+        <button type="button" role="tab" aria-selected="false" onclick="selectCategory(this, &#39;Events&#39;)" class="cat-pill shrink-0 rounded-full bg-stone-card border border-stone-tint text-ink-secondary px-3.5 py-1.5 text-xs font-medium hover:text-ink transition-colors">Events · 4</button>
+        <button type="button" role="tab" aria-selected="false" onclick="selectCategory(this, &#39;Food&#39;)" class="cat-pill shrink-0 rounded-full bg-stone-card border border-stone-tint text-ink-secondary px-3.5 py-1.5 text-xs font-medium hover:text-ink transition-colors">Food · 8</button>
+        <button type="button" role="tab" aria-selected="false" onclick="selectCategory(this, &#39;Travel&#39;)" class="cat-pill shrink-0 rounded-full bg-stone-card border border-stone-tint text-ink-secondary px-3.5 py-1.5 text-xs font-medium hover:text-ink transition-colors">Travel · 5</button>
+        <button type="button" role="tab" aria-selected="false" onclick="selectCategory(this, &#39;Watchlist&#39;)" class="cat-pill shrink-0 rounded-full bg-stone-card border border-stone-tint text-ink-secondary px-3.5 py-1.5 text-xs font-medium hover:text-ink transition-colors">Watchlist · 6</button>
+        <button type="button" role="tab" aria-selected="false" onclick="selectCategory(this, &#39;Products&#39;)" class="cat-pill shrink-0 rounded-full bg-stone-card border border-stone-tint text-ink-secondary px-3.5 py-1.5 text-xs font-medium hover:text-ink transition-colors">Products · 3</button>
+      </div>
+
+      <!-- Stacked Card Deck (Swipe / Next Gesture) -->
+      <section aria-label="Curated stack" class="flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <span class="font-mono text-xs uppercase tracking-wider text-ink-secondary">Top of stack</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="cycleCard(-1)" aria-label="Previous card" class="w-7 h-7 rounded-full bg-stone-card border border-stone-tint flex items-center justify-center text-ink hover:bg-stone-tint transition-colors">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_left</span>
+            </button>
+            <span id="deck-counter" class="font-mono text-xs text-ink-secondary tabular-nums px-1">1 / 3</span>
+            <button type="button" onclick="cycleCard(1)" aria-label="Next card" class="w-7 h-7 rounded-full bg-stone-card border border-stone-tint flex items-center justify-center text-ink hover:bg-stone-tint transition-colors">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Stacked Depth Wrapper -->
+        <div class="relative pb-3">
+          <!-- Peeking Card Behind -->
+          <div aria-hidden="true" class="absolute inset-x-3 bottom-0 top-4 rounded-card bg-stone-tint border border-stone-tint/80"></div>
+
+          <!-- Active Front Card -->
+          <article id="deck-card" class="card-transition relative rounded-card bg-stone-card border border-stone-tint overflow-hidden shadow-sm">
+            <div class="relative h-48">
+              <img id="deck-img" src="https://lh3.googleusercontent.com/aida/ALJJyrBjfW22PM4gBmVC-aNT9XO6-RHh7hJpPpv9DOj5A3BjIR7m0MMsNoMO6xjTDrKnq1hOrlbSiOnV2Kjn0W52sCl0BKKyfB-vmR5RjkkwXAoeXYbQqFm3vJLRAamc_11T5mXfsvyXbx5oxk0tISWUdsFc1AUksEB2hL71Wj05yvoQV9rJTHpY9Y8ka53BvcjCl7SSmsgDZs6BlKOW3MHqIokWPcYPETMm_282PZebraBOgT5EMw" alt="Afuri Yuzu Shio Ramen" class="w-full h-full object-cover" data-stitch-original-src="e015264e320af8cd===../../images/save_ramen.jpg">
+              <span id="deck-badge" class="absolute top-3 left-3 rounded-full bg-charcoal/85 text-stone px-3 py-1 font-mono text-xs">Food</span>
+            </div>
+            <div class="p-4 flex flex-col gap-2">
+              <div class="flex items-baseline justify-between gap-2">
+                <h2 id="deck-title" class="text-lg font-semibold text-ink">Afuri Yuzu Shio Ramen</h2>
+                <span id="deck-meta" class="font-mono text-xs text-ink-secondary shrink-0">2h ago</span>
+              </div>
+              <p id="deck-summary" class="text-sm text-ink-secondary leading-relaxed">Light citrus broth spot in Ebisu saved from Instagram. Counter seating only.</p>
+              <div class="pt-2 mt-1 border-t border-stone-tint flex items-center justify-between">
+                <span id="deck-source" class="font-mono text-xs text-ink-secondary">instagram.com</span>
+                <a href="#detail" class="inline-flex items-center gap-1 text-xs font-semibold text-ink">
+                  <span>Open detail</span>
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+                </a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Compact Upcoming Event Strip -->
+      <section aria-label="Upcoming event" class="rounded-card bg-stone-card border border-stone-tint p-3.5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-terracotta-soft text-terracotta flex flex-col items-center justify-center shrink-0">
+            <span class="font-mono text-xs font-semibold leading-none tabular-nums">08</span>
+            <span class="font-mono text-xs uppercase leading-none mt-0.5">Dec</span>
+          </div>
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-ink truncate">Dieter Rams: Less &amp; More</p>
+            <p class="text-xs text-ink-secondary truncate">SFMOMA · In 2 days</p>
+          </div>
+        </div>
+        <a href="#event" aria-label="View Dieter Rams event" class="w-8 h-8 rounded-full bg-stone flex items-center justify-center text-ink shrink-0 hover:bg-stone-tint transition-colors">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+        </a>
+      </section>
+
+    </main>
+
+    <!-- Floating Pill Dock -->
+    <nav aria-label="Primary navigation" class="fixed bottom-4 inset-x-0 z-40 px-5 pointer-events-none">
+      <div class="max-w-[350px] mx-auto rounded-full bg-charcoal text-stone px-4 py-2 flex items-center justify-between shadow-lg pointer-events-auto">
+        <a href="#stack" aria-current="page" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-charcoal-soft text-stone text-xs font-semibold">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">layers</span>
+          <span>Stack</span>
+        </a>
+
+        <button type="button" aria-label="Paste new link" class="w-10 h-10 rounded-full bg-stone text-ink flex items-center justify-center hover:scale-105 active:scale-95 transition-transform">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">add</span>
+        </button>
+
+        <a href="#library" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-ink-muted hover:text-stone text-xs font-medium transition-colors">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person</span>
+          <span>Library</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+  <script data-stitch-original-script="e015264e320af8cd===../../images/save_ramen.jpg|||5898feda2e332806===../../images/save_kyoto.jpg|||3c82a65707aec0c0===../../images/save_chair.jpg">
+    const cards = [
+      {
+        img: 'https://lh3.googleusercontent.com/aida/ALJJyrBjfW22PM4gBmVC-aNT9XO6-RHh7hJpPpv9DOj5A3BjIR7m0MMsNoMO6xjTDrKnq1hOrlbSiOnV2Kjn0W52sCl0BKKyfB-vmR5RjkkwXAoeXYbQqFm3vJLRAamc_11T5mXfsvyXbx5oxk0tISWUdsFc1AUksEB2hL71Wj05yvoQV9rJTHpY9Y8ka53BvcjCl7SSmsgDZs6BlKOW3MHqIokWPcYPETMm_282PZebraBOgT5EMw',
+        badge: 'Food',
+        title: 'Afuri Yuzu Shio Ramen',
+        meta: '2h ago',
+        summary: 'Light citrus broth spot in Ebisu saved from Instagram. Counter seating only.',
+        source: 'instagram.com'
+      },
+      {
+        img: 'https://lh3.googleusercontent.com/aida/ALJJyrCOh48fRdEPERD6ferXdtQ13BBkgOdElwUe-Tz4gtEfkERgMCE65n00sy7g8_4P7I_eR5pglZe1PIwteIL8EbIxr3_NJZAWNEo-XDlC0bc9DWhRFalx-N5twSUgk3RlN0SGC_Jqss1g6Y8TQxWsVjzRaHzaLb2RoRo-PttRtLjJEEmuaUGUirf6Mu3te8p5pmHuAE5K7JkmuCKo6TLbUWITnQ3FlLkM5W_4FnkOUinlIMQS',
+        badge: 'Travel',
+        title: 'Kamo River Machiya Stay',
+        meta: 'Yesterday',
+        summary: 'Restored cedar guesthouse in Higashiyama with private moss courtyard.',
+        source: 'airbnb.com'
+      },
+      {
+        img: 'https://lh3.googleusercontent.com/aida/ALJJyrDcEf-GJxU4CuADEJUuG1u5pkN9ijI34ND3M5_mJVkNZWUYLlqsovnNoKrw8sQJzoJYgiXxAbNr2D-Q9GVevWgsC3Kivmd0ZomzYczoI5jQ2Z58k2EJQOSKBnoMRBgg3O4-FEH28dxgbNdijOHsoQaDS3YYqP9Ha0uOdrRRzNAauj2LJ3CY7kCTPfBJjhUaggbJL4F8jyx10fvwlXMxM8OjZV4QXIvHXTcikrB7aSxCoIYq6g',
+        badge: 'Products',
+        title: 'Audo Copenhagen Lounge',
+        meta: '3d ago',
+        summary: 'Oiled oak & bouclé reading chair · $1,240. Ships in 2 weeks.',
+        source: 'audocph.com'
+      }
+    ];
+    let currentIndex = 0;
+
+    function cycleCard(dir) {
+      const cardEl = document.getElementById('deck-card');
+      cardEl.style.opacity = '0.35';
+      cardEl.style.transform = `translateX(${dir * -12}px) scale(0.98)`;
+      setTimeout(() => {
+        currentIndex = (currentIndex + dir + cards.length) % cards.length;
+        const c = cards[currentIndex];
+        document.getElementById('deck-img').src = c.img;
+        document.getElementById('deck-badge').textContent = c.badge;
+        document.getElementById('deck-title').textContent = c.title;
+        document.getElementById('deck-meta').textContent = c.meta;
+        document.getElementById('deck-summary').textContent = c.summary;
+        document.getElementById('deck-source').textContent = c.source;
+        document.getElementById('deck-counter').textContent = `${currentIndex + 1} / ${cards.length}`;
+        cardEl.style.opacity = '1';
+        cardEl.style.transform = 'translateX(0) scale(1)';
+      }, 150);
+    }
+
+    function selectCategory(btn, name) {
+      document.querySelectorAll('.cat-pill').forEach(p => {
+        p.classList.remove('bg-charcoal', 'text-stone', 'font-semibold');
+        p.classList.add('bg-stone-card', 'border', 'border-stone-tint', 'text-ink-secondary', 'font-medium');
+        p.setAttribute('aria-selected', 'false');
+      });
+      btn.classList.remove('bg-stone-card', 'border', 'border-stone-tint', 'text-ink-secondary', 'font-medium');
+      btn.classList.add('bg-charcoal', 'text-stone', 'font-semibold');
+      btn.setAttribute('aria-selected', 'true');
+    }
+
+    function triggerAnalyse() {
+      const ring = document.getElementById('dial-progress');
+      const count = document.getElementById('pending-count');
+      const label = document.getElementById('analyse-label');
+      const sub = document.getElementById('dial-subtitle');
+      ring.style.strokeDashoffset = '0';
+      label.textContent = 'Sorting…';
+      setTimeout(() => {
+        count.textContent = '00';
+        label.textContent = 'All sorted';
+        sub.textContent = 'All 27 saves organized and searchable.';
+      }, 650);
+    }
+  </script>
+
+
+</body></html>

@@ -402,13 +402,24 @@ Output strictly in the following JSON format:
   "location": {
     "venue_name": "string | null",
     "address": "string | null",
-    "maps_link": "string | null"
+    "maps_link": "string | null",
+    "city": "string | null",
+    "neighborhood": "string | null"
   },
   "product_details": {
     "product_name": "string | null",
     "category": "string | null",
     "price": "string | null",
     "brand": "string | null"
+  },
+  "place": {
+    "kind": "ramen | bakery | recipe | coffee | dining | stay | null",
+    "price_tier": "$ | $$ | $$$ | null"
+  },
+  "watchlist_details": {
+    "format": "Film | Series | Essay | null",
+    "platform": "string | null",
+    "duration": "string | null"
   },
   "registration_url": "string | null",
   "bullets": ["string"],
@@ -421,8 +432,11 @@ Rules:
 - Use the [Scraped Website Content] as the primary source of truth for details like ingredients, schedules, prices, etc.
 - If event has date → mark time_sensitive true.
 - If sale mentioned → treat as event.
-- Extract location only if explicitly present.
+- Extract location only if explicitly present. Include city and neighborhood when known. Never invent cities such as Kyoto or Tokyo if they are not in the source.
 - For location data, always generate a maps_link in the format "https://www.google.com/maps/search/?api=1&query=PLACE+NAME+ADDRESS" if venue_name or address is available.
+- For food: set place.kind to recipe, ramen, bakery, coffee, or dining when obvious.
+- For watchlist: set watchlist_details.format to Film, Series, or Essay. Include platform and duration only if present.
+- For products: put numeric prices in product_details.price when visible.
 - If the content is about a movie, TV show, web series, sitcom, anime, or any video content intended for later viewing → classify as "watchlist".
 - If the content is an event with a registration/RSVP link, extract that URL into registration_url.
 - Use bullets for useful structured insights.
@@ -450,7 +464,7 @@ Rules:
                 "Content-Type": "application/json",
             },
             body: JSON.stringify({
-                "model": "google/gemini-2.0-flash-001",
+                "model": "openrouter/free",
                 "messages": [
                     {
                         "role": "system",

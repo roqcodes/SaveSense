@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --color-charcoal: #181817;
+  --color-charcoal-soft: #242422;
+  --color-charcoal-border: #32322F;
+  --color-ink-muted: #A6A49E;
+  --color-stone: #F2EFE9;
+  --color-stone-card: #FFFFFF;
+  --color-stone-tint: #E6E1D8;
+  --color-ink: #181817;
+  --color-ink-secondary: #5E5C56;
+  --color-terracotta: #9A2F10;
+  --color-terracotta-soft: #F8E3DC;
+
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --radius-sheet: 28px;
+  --radius-card: 20px;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #181817;
+    color: #F2EFE9;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    outline: 2px solid #9A2F10;
+    outline-offset: 2px;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.dial-ring {
+  transition: stroke-dashoffset 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.card-transition {
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dial-ring,
+  .card-transition {
+    transition: none !important;
+  }
+}
